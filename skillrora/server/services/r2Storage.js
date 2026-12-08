@@ -64,26 +64,52 @@ export async function createPresignedDownloadUrl({ objectKey, filename, expiresI
   return getSignedUrl(client, cmd, { expiresIn });
 }
 
-export async function fetchR2ObjectForVerification(objectKey) {
+export async function fetchR2ObjectForVerification(objectKey, { maxBytes = 25 * 1024 * 1024, sampleBytes = 65536 } = {}) {
   const client = getR2Client();
   const { bucket } = getR2Config();
   const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: objectKey }));
-  const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: objectKey }));
-  const chunks = [];
-  for await (const chunk of res.Body) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  const headLength = Number(head.ContentLength ?? 0);
+  if (!Number.isFinite(headLength) || headLength <= 0 || headLength > maxBytes) {
+    return { contentLength: headLength, sampleBuffer: Buffer.alloc(0), checksum: '', oversized: headLength > maxBytes };
   }
-  const buffer = Buffer.concat(chunks);
-  const checksum = crypto.createHash('sha256').update(buffer).digest('hex');
+
+  const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: objectKey }));
+  const hash = crypto.createHash('sha256');
+  const sampleChunks = [];
+  let sampleCollected = 0;
+  let totalBytes = 0;
+
+  for await (const chunk of res.Body) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.length;
+    if (totalBytes > maxBytes) {
+      throw new Error('Uploaded object exceeded maximum allowed byte limit during stream verification.');
+    }
+    hash.update(buf);
+    if (sampleCollected < sampleBytes) {
+      const slice = buf.subarray(0, sampleBytes - sampleCollected);
+      sampleChunks.push(slice);
+      sampleCollected += slice.length;
+    }
+  }
+
   return {
-    contentLength: Number(head.ContentLength ?? buffer.length),
-    buffer,
-    checksum,
+    contentLength: totalBytes,
+    sampleBuffer: Buffer.concat(sampleChunks),
+    checksum: hash.digest('hex'),
+    oversized: false,
   };
 }
 
 export async function deleteR2Object(objectKey) {
   const client = getR2Client();
   const { bucket } = getR2Config();
-  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));
+  try {
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));
+  } catch (err) {
+    if (err?.name === 'NoSuchKey' || err?.$metadata?.httpStatusCode === 404) {
+      return;
+    }
+    throw err;
+  }
 }

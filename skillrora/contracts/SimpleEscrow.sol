@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.20;
+pragma solidity ^0.8.24;
 
 /**
  * @title SimpleEscrow
- * @dev A minimal escrow contract for crypto‑only payments.
- * Supports USDT, USDC (ERC20) and ETH (native).
- * Buyer deposits funds, contract holds them until buyer calls release()
- * or a dispute is raised (not implemented in this simple version).
+ * @dev Minimal single-order escrow contract for USDT/USDC (ERC20) or native ETH.
  */
 contract SimpleEscrow {
     address public buyer;
     address public seller;
     address public token; // address(0) for native ETH
-    uint256 public amount; // in wei or token smallest unit
+    uint256 public amount;
+    bool public deposited;
     bool public released;
     bool public refunded;
+    bool private _locked;
 
+    event Initialized(address indexed buyer, address indexed seller, address token, uint256 amount);
     event Deposited(address indexed buyer, uint256 amount, address token);
     event Released(address indexed seller, uint256 amount);
     event Refunded(address indexed buyer, uint256 amount);
@@ -25,60 +25,81 @@ contract SimpleEscrow {
         _;
     }
 
-    /**
-     * @dev Initialize the escrow with buyer, seller, token and amount.
-     * Must be called right after deployment.
-     */
+    modifier nonReentrant() {
+        require(!_locked, "ReentrancyGuard: reentrant call");
+        _locked = true;
+        _;
+        _locked = false;
+    }
+
     function init(address _buyer, address _seller, address _token, uint256 _amount) external {
         require(buyer == address(0), "Already initialized");
+        require(_buyer != address(0) && _seller != address(0), "Invalid participant address");
+        require(_buyer != _seller, "Buyer and seller must differ");
+        require(_amount > 0, "Amount must be > 0");
+
         buyer = _buyer;
         seller = _seller;
         token = _token;
         amount = _amount;
+
+        emit Initialized(_buyer, _seller, _token, _amount);
     }
 
-    /**
-     * @dev Buyer deposits the funds. For ERC20, caller must approve first.
-     */
-    function deposit() external payable onlyBuyer {
+    function deposit() external payable onlyBuyer nonReentrant {
+        require(!deposited, "Already deposited");
+        require(!released && !refunded, "Escrow already resolved");
+
+        deposited = true;
+
         if (token == address(0)) {
             require(msg.value == amount, "Incorrect ETH amount");
         } else {
             require(msg.value == 0, "ETH not accepted for token escrow");
-            // transferFrom buyer to this contract
-            (bool success, bytes memory data) = token.call(abi.encodeWithSignature("transferFrom(address,address,uint256)", buyer, address(this), amount));
+            (bool success, bytes memory data) = token.call(
+                abi.encodeWithSignature("transferFrom(address,address,uint256)", buyer, address(this), amount)
+            );
             require(success && (data.length == 0 || abi.decode(data, (bool))), "Token transfer failed");
         }
+
         emit Deposited(buyer, amount, token);
     }
 
-    /**
-     * @dev Buyer releases funds to the seller after confirming delivery.
-     */
-    function release() external onlyBuyer {
+    function release() external onlyBuyer nonReentrant {
+        require(deposited, "Not deposited");
         require(!released && !refunded, "Escrow already resolved");
+
         released = true;
+
         if (token == address(0)) {
-            payable(seller).transfer(amount);
+            (bool sent, ) = payable(seller).call{value: amount}("");
+            require(sent, "ETH transfer failed");
         } else {
-            (bool success, bytes memory data) = token.call(abi.encodeWithSignature("transfer(address,uint256)", seller, amount));
+            (bool success, bytes memory data) = token.call(
+                abi.encodeWithSignature("transfer(address,uint256)", seller, amount)
+            );
             require(success && (data.length == 0 || abi.decode(data, (bool))), "Token transfer failed");
         }
+
         emit Released(seller, amount);
     }
 
-    /**
-     * @dev Buyer can request refund before release (optional, not used in UI yet).
-     */
-    function refund() external onlyBuyer {
+    function refund() external onlyBuyer nonReentrant {
+        require(deposited, "Not deposited");
         require(!released && !refunded, "Escrow already resolved");
+
         refunded = true;
+
         if (token == address(0)) {
-            payable(buyer).transfer(amount);
+            (bool sent, ) = payable(buyer).call{value: amount}("");
+            require(sent, "ETH refund failed");
         } else {
-            (bool success, bytes memory data) = token.call(abi.encodeWithSignature("transfer(address,uint256)", buyer, amount));
+            (bool success, bytes memory data) = token.call(
+                abi.encodeWithSignature("transfer(address,uint256)", buyer, amount)
+            );
             require(success && (data.length == 0 || abi.decode(data, (bool))), "Token transfer failed");
         }
+
         emit Refunded(buyer, amount);
     }
 }

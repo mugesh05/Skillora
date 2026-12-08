@@ -72,6 +72,7 @@ export function initDatabase() {
       reset_token TEXT,
       reset_expires INTEGER,
       mode_selected INTEGER DEFAULT 1,
+      must_change_password INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
 
@@ -439,6 +440,7 @@ export function initDatabase() {
     "ALTER TABLE users ADD COLUMN verification_expires INTEGER DEFAULT NULL;",
     "ALTER TABLE favorites ADD COLUMN target_type TEXT DEFAULT 'gig';",
     "ALTER TABLE favorites ADD COLUMN target_id INTEGER;",
+    "ALTER TABLE users ADD COLUMN must_change_password INTEGER DEFAULT 0;",
   ]
 
   for (const mig of safeMigrations) {
@@ -465,48 +467,41 @@ export function initDatabase() {
   }
 
   const countRow = db.prepare('SELECT COUNT(*) as cnt FROM users').get()
-  if (countRow.cnt === 0) {
+  if (countRow.cnt === 0 && process.env.SEED_DEMO_DATA === 'true') {
     seedDatabase()
-  } else {
-    // Ensure admin user exists
-    ensureAdminUser()
   }
+  ensureAdminUser()
 }
 
 function ensureAdminUser() {
-  const admin = db.prepare("SELECT id FROM users WHERE email = 'admin@skillrora.com'").get()
-  if (!admin) {
-    const hash = bcrypt.hashSync('SkillroraAdmin123!', 10)
-    db.prepare(`
-      INSERT INTO users (name, email, password_hash, role, initials, tint, title, bio, wallet_address, wallet_network)
-      VALUES (?, ?, ?, 'admin', 'AD', '#0f172a', 'Skillrora Global Administrator', 'Platform escrow mediator and system administrator.', '0x71C...a891', 'Polygon')
-    `).run('Skillrora Admin', 'admin@skillrora.com', hash)
+  const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin'").get()
+  if (existingAdmin) return
+
+  const adminEmail = (process.env.ADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase()
+  const adminPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD || ''
+  if (!adminEmail || adminPassword.length < 12) {
+    // Do not create a default admin with a hardcoded password
+    return
   }
+
+  const hash = bcrypt.hashSync(adminPassword, 12)
+  db.prepare(`
+    INSERT INTO users (name, email, password_hash, role, initials, tint, title, bio, wallet_network, must_change_password, email_verified)
+    VALUES (?, ?, ?, 'admin', 'AD', '#0f172a', 'Skillrora Global Administrator', 'Platform escrow mediator and system administrator.', 'Polygon', 1, 1)
+  `).run('Skillrora Admin', adminEmail, hash)
 }
 
 const unsplash = (id, w = 800) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=85`
 
 export function seedDatabase() {
   const hash = bcrypt.hashSync('Skillrora123!', 10)
-  const adminHash = bcrypt.hashSync('SkillroraAdmin123!', 10)
 
   const insertUser = db.prepare(`
     INSERT INTO users (name, email, password_hash, role, initials, tint, title, tagline, bio, location, hourly_rate, hourly_currency, wallet_address, wallet_network, experience_level, availability, skills_json, education, experience_json, portfolio_json, languages_json, rating, review_count)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
-  // 1. Admin
-  insertUser.run(
-    'Skillrora Admin', 'admin@skillrora.com', adminHash, 'admin', 'AD', '#0f172a',
-    'Platform Administrator & Escrow Mediator', 'Global escrow supervisor and dispute arbitrator.',
-    'Official Skillrora platform administrator. Moderates escrow transactions, resolves disputes, and oversees platform security.',
-    'Global / Decentralized', 0, 'USDT', '0x17c95a0248e351829e1db87265a6e87f82b49b21', 'Polygon', 'expert', 'available',
-    JSON.stringify(['Arbitration', 'Escrow Management', 'Smart Contract Auditing']),
-    'M.S. Cybersecurity, Stanford University', JSON.stringify([]), JSON.stringify([]),
-    JSON.stringify([{ language: 'English', level: 'Native' }]), 5.0, 0
-  )
-
-  // 2. Freelancers (Crypto & Tech Leaders)
+  // 1. Freelancers (Crypto & Tech Leaders) — Admin is bootstrapped exclusively via env/one-time setup
   const alex = insertUser.run(
     'Alex Morgan', 'alex@skillrora.com', hash, 'freelancer', 'AM', '#e6d5c8',
     'Web3 UI/UX & Brand Designer', 'Designing intuitive DeFi & crypto interfaces.',

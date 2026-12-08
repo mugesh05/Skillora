@@ -51,14 +51,26 @@ function releaseExpiredPendingUploads(userId = null) {
   return rows.length;
 }
 
-function checkResourceAuthorization({ user, category, projectId, conversationId }) {
+function checkResourceAuthorization({ user, category, projectId, orderId, conversationId }) {
+  if (orderId) {
+    const order = db.prepare('SELECT id, client_id, freelancer_id, status FROM orders WHERE id = ?').get(Number(orderId));
+    if (!order) return { ok: false, status: 404, error: 'Order not found.' };
+    if (user.role !== 'admin' && order.client_id !== user.id && order.freelancer_id !== user.id) {
+      return { ok: false, status: 403, error: 'You are not authorized to upload files for this order.' };
+    }
+    if (!['requirements', 'in_progress', 'in_revision', 'delivered'].includes(order.status)) {
+      return { ok: false, status: 409, error: `Order status "${order.status}" does not permit file uploads.` };
+    }
+  }
   if (category === 'project-files') {
-    if (!projectId) return { ok: false, status: 400, error: 'projectId is required for project-files.' };
-    const project = db.prepare('SELECT id, client_id, hired_freelancer_id FROM projects WHERE id = ?').get(Number(projectId));
-    if (!project) return { ok: false, status: 404, error: 'Project not found.' };
-    const isApplicant = db.prepare('SELECT id FROM applications WHERE project_id = ? AND freelancer_id = ?').get(project.id, user.id);
-    if (user.role !== 'admin' && project.client_id !== user.id && project.hired_freelancer_id !== user.id && !isApplicant) {
-      return { ok: false, status: 403, error: 'You do not have permission to upload files to this project.' };
+    if (!projectId && !orderId) return { ok: false, status: 400, error: 'projectId or orderId is required for project-files.' };
+    if (projectId) {
+      const project = db.prepare('SELECT id, client_id, hired_freelancer_id FROM projects WHERE id = ?').get(Number(projectId));
+      if (!project) return { ok: false, status: 404, error: 'Project not found.' };
+      const isApplicant = db.prepare('SELECT id FROM applications WHERE project_id = ? AND freelancer_id = ?').get(project.id, user.id);
+      if (user.role !== 'admin' && project.client_id !== user.id && project.hired_freelancer_id !== user.id && !isApplicant) {
+        return { ok: false, status: 403, error: 'You do not have permission to upload files to this project.' };
+      }
     }
   }
   if (category === 'chat-attachments') {
@@ -93,7 +105,7 @@ router.post('/presign-upload', requireAuth, uploadLimiter, async (req, res) => {
   const check = validateUploadRequest({ category, filename, contentType, fileSize });
   if (!check.valid) return res.status(400).json({ error: check.error });
 
-  const authz = checkResourceAuthorization({ user: req.user, category, projectId, conversationId });
+  const authz = checkResourceAuthorization({ user: req.user, category, projectId, orderId, conversationId });
   if (!authz.ok) return res.status(authz.status).json({ error: authz.error });
 
   releaseExpiredPendingUploads(req.user.id);
@@ -101,7 +113,7 @@ router.post('/presign-upload', requireAuth, uploadLimiter, async (req, res) => {
   const objectKey = generateObjectKey({
     category,
     userId: req.user.id,
-    projectId: projectId ? Number(projectId) : null,
+    projectId: projectId ? Number(projectId) : (orderId ? `order-${Number(orderId)}` : null),
     conversationId: conversationId ? Number(conversationId) : null,
     ext: check.ext,
   });
@@ -162,52 +174,66 @@ router.post('/:id/complete', requireAuth, uploadLimiter, async (req, res) => {
   if (file.owner_user_id !== req.user.id && req.user.role !== 'admin') {
     return res.status(403).json({ error: 'Unauthorized.' });
   }
+  if (file.upload_status === 'verified') {
+    return res.json({
+      ok: true,
+      idempotent: true,
+      file,
+      ...(file.visibility === 'public' ? { publicUrl: `/api/files/public/${file.id}` } : {}),
+    });
+  }
   if (file.upload_status !== 'pending') {
     return res.status(400).json({ error: `Upload is already ${file.upload_status}.` });
   }
 
   try {
-    const obj = await fetchR2ObjectForVerification(file.object_key);
-    const detected = detectContentTypeFromBuffer(obj.buffer, file.original_filename);
+    const obj = await fetchR2ObjectForVerification(file.object_key, { maxBytes: file.file_size });
+    const exactSizeMatches = obj.contentLength > 0 && obj.contentLength === file.file_size;
+    const detected = obj.sampleBuffer.length > 0
+      ? detectContentTypeFromBuffer(obj.sampleBuffer, file.original_filename)
+      : null;
     const compatible = isDetectedTypeCompatible(file.category, file.declared_content_type, detected);
-    const sizeMatches = obj.contentLength > 0 && obj.contentLength <= file.file_size;
 
-    if (!compatible || !sizeMatches) {
+    if (obj.oversized || !compatible || !exactSizeMatches) {
       await deleteR2Object(file.object_key).catch(() => {});
       runTransaction(() => {
-        db.prepare("UPDATE file_metadata SET upload_status = 'rejected', detected_content_type = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        const rej = db.prepare("UPDATE file_metadata SET upload_status = 'rejected', detected_content_type = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND upload_status = 'pending'")
           .run(detected || 'unknown', file.id);
-        db.prepare('UPDATE storage_quotas SET reserved_bytes = MAX(0, reserved_bytes - ?), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?')
-          .run(file.file_size, file.owner_user_id);
-        logFileAudit(file.id, req.user.id, 'verification_failed', `Detected=${detected}, len=${obj.contentLength}`);
+        if (rej.changes > 0) {
+          db.prepare('UPDATE storage_quotas SET reserved_bytes = MAX(0, reserved_bytes - ?), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?')
+            .run(file.file_size, file.owner_user_id);
+          logFileAudit(file.id, req.user.id, 'verification_failed', `Detected=${detected}, actualLen=${obj.contentLength}, expectedLen=${file.file_size}`);
+        }
       });
-      return res.status(400).json({ error: 'Uploaded file failed content signature or size verification and was quarantined.' });
+      return res.status(400).json({ error: 'Uploaded file failed content signature or exact size verification and was quarantined.' });
     }
 
     runTransaction(() => {
-      db.prepare(`
+      const done = db.prepare(`
         UPDATE file_metadata SET
           upload_status = 'verified',
           detected_content_type = ?,
           file_size = ?,
           checksum = ?,
           updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
+        WHERE id = ? AND upload_status = 'pending'
       `).run(detected, obj.contentLength, obj.checksum, file.id);
 
-      db.prepare(`
-        UPDATE storage_quotas SET
-          reserved_bytes = MAX(0, reserved_bytes - ?),
-          used_bytes = used_bytes + ?,
-          updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-      `).run(file.file_size, obj.contentLength, file.owner_user_id);
+      if (done.changes > 0) {
+        db.prepare(`
+          UPDATE storage_quotas SET
+            reserved_bytes = MAX(0, reserved_bytes - ?),
+            used_bytes = used_bytes + ?,
+            updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ?
+        `).run(file.file_size, obj.contentLength, file.owner_user_id);
 
-      if (file.category === 'profile-photos') {
-        db.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').run(`/api/files/public/${file.id}`, file.owner_user_id);
+        if (file.category === 'profile-photos') {
+          db.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').run(`/api/files/public/${file.id}`, file.owner_user_id);
+        }
+
+        logFileAudit(file.id, req.user.id, 'upload_verified', `SHA256=${obj.checksum}`);
       }
-
-      logFileAudit(file.id, req.user.id, 'upload_verified', `SHA256=${obj.checksum}`);
     });
 
     const updated = db.prepare('SELECT * FROM file_metadata WHERE id = ?').get(file.id);
@@ -295,7 +321,12 @@ router.delete('/:id', requireAuth, async (req, res) => {
   }
 
   if (isR2Configured()) {
-    await deleteR2Object(file.object_key).catch(() => {});
+    try {
+      await deleteR2Object(file.object_key);
+    } catch (err) {
+      logFileAudit(file.id, req.user.id, 'r2_delete_failed', err.message || 'R2 delete error');
+      return res.status(502).json({ error: 'Failed to delete object from Cloudflare R2. Database record preserved.' });
+    }
   }
 
   runTransaction(() => {

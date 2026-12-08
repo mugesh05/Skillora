@@ -34,6 +34,7 @@ initDatabase();
 
 // Mock S3 client for R2 unit/integration tests (real S3Client for SigV4 presigning + mocked .send)
 const mockR2Objects = new Map();
+let failNextR2Delete = false;
 const testS3Client = new S3Client({
   region: 'auto',
   endpoint: 'https://test-account.r2.cloudflarestorage.com',
@@ -52,6 +53,10 @@ testS3Client.send = async (cmd) => {
     return { Body: Readable.from([buf]) };
   }
   if (name === 'DeleteObjectCommand') {
+    if (failNextR2Delete) {
+      failNextR2Delete = false;
+      throw new Error('Simulated R2 delete outage');
+    }
     mockR2Objects.delete(cmd.input.Key);
     return {};
   }
@@ -301,4 +306,104 @@ test('R2 presigned upload, magic-byte rejection, quota tracking, chat privacy, a
   const cleanup = await reqJson('/api/files/cleanup', { method: 'POST', token: tokenA });
   assert.equal(cleanup.status, 200);
   assert.ok(cleanup.data.releasedPending >= 1);
+});
+
+test('Admin bootstrap, hashed single-use password reset, orderId auth, idempotency, and R2 delete failure', async () => {
+  // 1. No default hardcoded admin exists on fresh DB without env
+  const defaultAdmin = db.prepare("SELECT id FROM users WHERE email = 'admin@skillrora.com'").get();
+  assert.equal(defaultAdmin, undefined);
+
+  // One-time admin bootstrap requires token & only runs once
+  process.env.ADMIN_BOOTSTRAP_TOKEN = 'super-secret-bootstrap-token';
+  const badBoot = await reqJson('/api/auth/bootstrap-admin', {
+    method: 'POST',
+    body: { email: 'root@skillrora.com', password: 'StrongAdminPassword123!' },
+  });
+  assert.equal(badBoot.status, 403);
+
+  const okBoot = await reqJson('/api/auth/bootstrap-admin', {
+    method: 'POST',
+    body: { bootstrapToken: 'super-secret-bootstrap-token', email: 'root@skillrora.com', password: 'StrongAdminPassword123!' },
+  });
+  assert.equal(okBoot.status, 201);
+  assert.equal(okBoot.data.user.role, 'admin');
+
+  // Second bootstrap blocked (409)
+  const secondBoot = await reqJson('/api/auth/bootstrap-admin', {
+    method: 'POST',
+    body: { bootstrapToken: 'super-secret-bootstrap-token', email: 'root2@skillrora.com', password: 'StrongAdminPassword123!' },
+  });
+  assert.equal(secondBoot.status, 409);
+
+  // 2. Password reset stores hashed token and enforces single-use
+  const forgot = await reqJson('/api/auth/forgot-password', {
+    method: 'POST',
+    body: { email: 'alpha@example.com' },
+  });
+  assert.equal(forgot.status, 200);
+  assert.ok(forgot.data.devResetToken);
+
+  const userRow = db.prepare('SELECT reset_token FROM users WHERE email = ?').get('alpha@example.com');
+  assert.notEqual(userRow.reset_token, forgot.data.devResetToken); // stored hashed, not plaintext
+
+  const reset1 = await reqJson('/api/auth/reset-password', {
+    method: 'POST',
+    body: { token: forgot.data.devResetToken, password: 'NewStrongPassword123!' },
+  });
+  assert.equal(reset1.status, 200);
+
+  // Reusing same token fails
+  const reset2 = await reqJson('/api/auth/reset-password', {
+    method: 'POST',
+    body: { token: forgot.data.devResetToken, password: 'AnotherPassword123!' },
+  });
+  assert.equal(reset2.status, 400);
+
+  // 3. orderId upload authorization & completion idempotency & R2 delete failure
+  const loginA = await reqJson('/api/auth/login', { method: 'POST', body: { email: 'alpha@example.com', password: 'NewStrongPassword123!' } });
+  const loginB = await reqJson('/api/auth/login', { method: 'POST', body: { email: 'beta@example.com', password: 'Password123!' } });
+  const idA = loginA.data.user.id;
+  const adminId = okBoot.data.user.id;
+
+  const orderId = db.prepare(`
+    INSERT INTO orders (order_code, client_id, freelancer_id, title, amount, status, due_date)
+    VALUES ('SK-TEST-1', ?, ?, 'Order Test', 100, 'in_progress', '2026-12-30')
+  `).run(idA, adminId).lastInsertRowid;
+
+  // User B is NOT part of orderId -> 403
+  const orderForbidden = await reqJson('/api/files/presign-upload', {
+    method: 'POST',
+    token: loginB.data.token,
+    body: { category: 'project-files', filename: 'spec.png', contentType: 'image/png', fileSize: 12, orderId },
+  });
+  assert.equal(orderForbidden.status, 403);
+
+  // User A IS client on orderId -> 201
+  const validPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+  const orderOk = await reqJson('/api/files/presign-upload', {
+    method: 'POST',
+    token: loginA.data.token,
+    body: { category: 'project-files', filename: 'spec.png', contentType: 'image/png', fileSize: validPng.length, orderId },
+  });
+  assert.equal(orderOk.status, 201);
+  mockR2Objects.set(orderOk.data.objectKey, validPng);
+
+  const comp1 = await reqJson(`/api/files/${orderOk.data.fileId}/complete`, { method: 'POST', token: loginA.data.token });
+  assert.equal(comp1.status, 200);
+  const quotaBeforeIdem = await reqJson('/api/files/quota', { token: loginA.data.token });
+
+  // Second completion is idempotent and does NOT double-count quota
+  const comp2 = await reqJson(`/api/files/${orderOk.data.fileId}/complete`, { method: 'POST', token: loginA.data.token });
+  assert.equal(comp2.status, 200);
+  assert.equal(comp2.data.idempotent, true);
+  const quotaAfterIdem = await reqJson('/api/files/quota', { token: loginA.data.token });
+  assert.equal(quotaAfterIdem.data.usedBytes, quotaBeforeIdem.data.usedBytes);
+
+  // Mark order completed so delete can be attempted, then simulate R2 delete failure -> 502 & DB preserved
+  db.prepare("UPDATE orders SET status = 'completed' WHERE id = ?").run(orderId);
+  failNextR2Delete = true;
+  const delFail = await reqJson(`/api/files/${orderOk.data.fileId}`, { method: 'DELETE', token: loginA.data.token });
+  assert.equal(delFail.status, 502);
+  const stillVerified = db.prepare('SELECT upload_status FROM file_metadata WHERE id = ?').get(orderOk.data.fileId);
+  assert.equal(stillVerified.upload_status, 'verified');
 });

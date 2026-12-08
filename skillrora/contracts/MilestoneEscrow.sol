@@ -28,6 +28,7 @@ contract MilestoneEscrow is ReentrancyGuard, Ownable {
     address public immutable token;
     uint256 public commissionBps;
     uint256 public constant MAX_COMMISSION_BPS = 2000; // 20% max cap
+    uint256 public totalCommissionAccrued;
 
     mapping(uint256 => Milestone) public milestones;
     uint256 public nextMilestoneId;
@@ -36,6 +37,7 @@ contract MilestoneEscrow is ReentrancyGuard, Ownable {
     event Released(uint256 indexed milestoneId, address indexed freelancer, uint256 amountAfterCommission);
     event Refunded(uint256 indexed milestoneId, address indexed buyer, uint256 amount);
     event CommissionChanged(uint256 newBps);
+    event CommissionWithdrawn(address indexed to, uint256 amount);
 
     constructor(address _token, uint256 _commissionBps) Ownable(msg.sender) {
         require(_commissionBps <= MAX_COMMISSION_BPS, "Commission exceeds max");
@@ -79,6 +81,7 @@ contract MilestoneEscrow is ReentrancyGuard, Ownable {
 
         uint256 amountAfterCommission = m.amount - m.commission;
         m.released = true;
+        totalCommissionAccrued += m.commission;
 
         if (token == address(0)) {
             (bool sent, ) = m.freelancer.call{value: amountAfterCommission}("");
@@ -88,6 +91,22 @@ contract MilestoneEscrow is ReentrancyGuard, Ownable {
         }
 
         emit Released(_milestoneId, m.freelancer, amountAfterCommission);
+    }
+
+    function withdrawCommission(address _to) external onlyOwner nonReentrant {
+        require(_to != address(0), "Invalid recipient");
+        uint256 amount = totalCommissionAccrued;
+        require(amount > 0, "No commission available");
+        totalCommissionAccrued = 0;
+
+        if (token == address(0)) {
+            (bool sent, ) = payable(_to).call{value: amount}("");
+            require(sent, "ETH commission transfer failed");
+        } else {
+            IERC20(token).safeTransfer(_to, amount);
+        }
+
+        emit CommissionWithdrawn(_to, amount);
     }
 
     function refund(uint256 _milestoneId) external nonReentrant {

@@ -169,20 +169,76 @@ router.post('/switch-mode', requireAuth, (req, res) => {
   res.json({ token, user: sanitizeUser(updated) })
 })
 
+router.post('/bootstrap-admin', (req, res) => {
+  const bootstrapToken = process.env.ADMIN_BOOTSTRAP_TOKEN || ''
+  const providedToken = req.headers['x-bootstrap-token'] || req.body?.bootstrapToken || ''
+  if (!bootstrapToken || !providedToken || providedToken !== bootstrapToken) {
+    return res.status(403).json({ error: 'Invalid or disabled admin bootstrap token.' })
+  }
+  const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin'").get()
+  if (existingAdmin) {
+    return res.status(409).json({ error: 'An administrator account already exists.' })
+  }
+  const { name = 'Skillrora Admin', email, password } = req.body || {}
+  if (!email || !EMAIL_RE.test(String(email).trim())) {
+    return res.status(400).json({ error: 'Valid email address is required.' })
+  }
+  if (!password || String(password).length < 12) {
+    return res.status(400).json({ error: 'Admin password must be at least 12 characters.' })
+  }
+  const normalizedEmail = String(email).trim().toLowerCase()
+  const existingUser = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail)
+  if (existingUser) {
+    return res.status(409).json({ error: 'An account with this email already exists.' })
+  }
+  const hash = bcrypt.hashSync(String(password), 12)
+  const info = db.prepare(`
+    INSERT INTO users (name, email, password_hash, role, initials, tint, title, bio, wallet_network, must_change_password, email_verified)
+    VALUES (?, ?, ?, 'admin', 'AD', '#0f172a', 'Skillrora Global Administrator', 'Platform escrow mediator and system administrator.', 'Polygon', 0, 1)
+  `).run(String(name).trim() || 'Skillrora Admin', normalizedEmail, hash)
+  const admin = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid)
+  const token = signToken(admin)
+  res.status(201).json({ token, user: sanitizeUser(admin) })
+})
+
+router.post('/change-password', requireAuth, (req, res) => {
+  const { currentPassword, newPassword } = req.body || {}
+  if (!currentPassword || !newPassword || String(newPassword).length < 10) {
+    return res.status(400).json({ error: 'Current password and new password (min 10 chars) are required.' })
+  }
+  if (!bcrypt.compareSync(String(currentPassword), req.user.password_hash)) {
+    return res.status(401).json({ error: 'Current password is incorrect.' })
+  }
+  const hash = bcrypt.hashSync(String(newPassword), 12)
+  db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?').run(hash, req.user.id)
+  res.json({ ok: true, message: 'Password updated successfully.' })
+})
+
 router.post('/forgot-password', (req, res) => {
   const { email } = req.body || {}
   if (!email || !EMAIL_RE.test(String(email).trim())) {
     return res.status(400).json({ error: 'Please enter a valid email address.' })
   }
   const normalizedEmail = String(email).trim().toLowerCase()
-  const user = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail)
+  const user = db.prepare('SELECT id, email FROM users WHERE email = ?').get(normalizedEmail)
   let devResetToken = null
   if (user) {
-    const token = crypto.randomBytes(24).toString('hex')
+    const rawToken = crypto.randomBytes(32).toString('hex')
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex')
     const expires = Date.now() + 60 * 60 * 1000 // 1 hour
-    db.prepare('UPDATE users SET reset_token = ?, reset_expires = ? WHERE id = ?').run(token, expires, user.id)
-    if (process.env.NODE_ENV !== 'production') {
-      devResetToken = token
+    db.prepare('UPDATE users SET reset_token = ?, reset_expires = ? WHERE id = ?').run(tokenHash, expires, user.id)
+    if (process.env.SMTP_HOST) {
+      const baseUrl = (process.env.APP_URL || process.env.CORS_ORIGIN || 'http://localhost:5173').replace(/\/$/, '')
+      const resetUrl = `${baseUrl}/forgot-password?token=${rawToken}`
+      transporter.sendMail({
+        from: process.env.EMAIL_FROM || 'no-reply@skillrora.com',
+        to: user.email,
+        subject: 'Skillrora Password Reset',
+        text: `Reset your Skillrora password using this single-use link (valid for 1 hour): ${resetUrl}`,
+        html: `<p>Reset your Skillrora password using this single-use link (valid for 1 hour): <a href="${resetUrl}">Reset Password</a></p>`,
+      }).catch(() => console.error('Password reset email delivery failed.'))
+    } else if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
+      devResetToken = rawToken
     }
   }
   res.json({
@@ -196,12 +252,18 @@ router.post('/reset-password', (req, res) => {
   if (!token || !password || String(password).length < 8) {
     return res.status(400).json({ error: 'Valid reset token and password (min 8 chars) are required.' })
   }
-  const user = db.prepare('SELECT id, reset_expires FROM users WHERE reset_token = ?').get(String(token))
+  const tokenHash = crypto.createHash('sha256').update(String(token)).digest('hex')
+  const user = db.prepare('SELECT id, reset_expires FROM users WHERE reset_token = ?').get(tokenHash)
   if (!user || !user.reset_expires || Number(user.reset_expires) < Date.now()) {
     return res.status(400).json({ error: 'Reset token is invalid or has expired.' })
   }
-  const hash = bcrypt.hashSync(String(password), 10)
-  db.prepare('UPDATE users SET password_hash = ?, reset_token = NULL, reset_expires = NULL WHERE id = ?').run(hash, user.id)
+  const hash = bcrypt.hashSync(String(password), 12)
+  const updated = db.prepare(
+    'UPDATE users SET password_hash = ?, reset_token = NULL, reset_expires = NULL, must_change_password = 0 WHERE id = ? AND reset_token = ?'
+  ).run(hash, user.id, tokenHash)
+  if (updated.changes === 0) {
+    return res.status(400).json({ error: 'Reset token has already been used.' })
+  }
   res.json({ message: 'Your password has been reset. You can now log in.' })
 })
 

@@ -4,6 +4,9 @@ dist
 *.db
 *.db-shm
 *.db-wal
+*.db.bak
+*.bak
+*.bak-*
 server/uploads/*
 !server/uploads/.gitkeep
 .env
