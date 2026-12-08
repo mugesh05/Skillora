@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useWallet, NETWORKS } from '../context/WalletContext.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { api } from '../lib/api.js'
+import { uploadFile } from '../lib/r2Upload.js'
 
 const ESCROW_CONTRACT_ADDRESSES = {
   Polygon: '0x71C945c2C467363412581A0eA1501c51e0Fa2b8C',
@@ -151,9 +152,12 @@ export default function Orders() {
     setUploadingFile(true)
     setMsg({ type: '', text: '' })
     try {
-      const fd = new FormData()
-      fd.append('file', file)
-      const uploaded = await api('/api/uploads/deliverable', { method: 'POST', body: fd })
+      const uploaded = await uploadFile({
+        file,
+        category: submitModalOrder?.project_id ? 'project-files' : 'temporary-uploads',
+        projectId: submitModalOrder?.project_id || null,
+        orderId: submitModalOrder?.id || null,
+      })
       setSubmitAttachments((prev) => [...prev, uploaded])
     } catch (err) {
       setMsg({ type: 'error', text: err.message })

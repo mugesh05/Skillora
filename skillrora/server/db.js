@@ -15,6 +15,18 @@ export const db = new DatabaseSync(dbPath)
 db.exec('PRAGMA journal_mode = WAL;')
 db.exec('PRAGMA foreign_keys = ON;')
 
+export function runTransaction(fn) {
+  db.exec('BEGIN IMMEDIATE;')
+  try {
+    const result = fn()
+    db.exec('COMMIT;')
+    return result
+  } catch (err) {
+    try { db.exec('ROLLBACK;') } catch {}
+    throw err
+  }
+}
+
 export const SUPPORTED_CRYPTOS = ['USDT', 'USDC', 'ETH', 'BTC']
 export const SUPPORTED_NETWORKS = ['Polygon', 'Ethereum', 'Arbitrum', 'Bitcoin']
 
@@ -342,6 +354,48 @@ export function initDatabase() {
       name TEXT PRIMARY KEY,
       applied_at TEXT DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS file_metadata (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category TEXT NOT NULL CHECK(category IN ('profile-photos', 'portfolio', 'project-files', 'chat-attachments', 'temporary-uploads')),
+      object_key TEXT NOT NULL UNIQUE,
+      original_filename TEXT NOT NULL,
+      declared_content_type TEXT DEFAULT '',
+      detected_content_type TEXT DEFAULT '',
+      file_size INTEGER NOT NULL DEFAULT 0,
+      checksum TEXT DEFAULT '',
+      visibility TEXT NOT NULL DEFAULT 'private' CHECK(visibility IN ('private', 'public')),
+      project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+      order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+      conversation_id INTEGER REFERENCES conversations(id) ON DELETE SET NULL,
+      upload_status TEXT NOT NULL DEFAULT 'pending' CHECK(upload_status IN ('pending', 'verified', 'rejected', 'deleted')),
+      expires_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_files_owner ON file_metadata(owner_user_id, category, upload_status);
+    CREATE INDEX IF NOT EXISTS idx_files_project ON file_metadata(project_id);
+    CREATE INDEX IF NOT EXISTS idx_files_conversation ON file_metadata(conversation_id);
+    CREATE INDEX IF NOT EXISTS idx_files_expires ON file_metadata(upload_status, expires_at);
+
+    CREATE TABLE IF NOT EXISTS storage_quotas (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      used_bytes INTEGER NOT NULL DEFAULT 0,
+      reserved_bytes INTEGER NOT NULL DEFAULT 0,
+      quota_limit_bytes INTEGER NOT NULL DEFAULT 104857600,
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS file_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      file_id INTEGER REFERENCES file_metadata(id) ON DELETE SET NULL,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      action TEXT NOT NULL,
+      details TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_file_audit_file ON file_audit_logs(file_id);
   `)
 
   // Run dynamic column additions for existing installations

@@ -3,7 +3,7 @@ import 'dotenv/config';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { authLimiter } from './middleware/rateLimiter.js';
+import { authLimiter, apiLimiter, passwordResetLimiter } from './middleware/rateLimiter.js';
 import cors from 'cors';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -21,6 +21,7 @@ import ticketsRoutes from './routes/tickets.js';
 import gigExtrasRoutes from './routes/gig_extras.js';
 import milestonesRoutes from './routes/milestones.js';
 import favoritesRoutes from './routes/favorites.js';
+import filesRoutes from './routes/files.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
@@ -38,18 +39,30 @@ app.use(
 );
 app.use(express.json({ limit: '2mb' }));
 
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 app.use('/uploads', express.static(uploadsDir));
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(new Error('Not allowed by CORS'));
+    },
     credentials: true,
   })
 );
 
-// Rate limiting for authentication routes
+// Rate limiting
+app.use('/api', apiLimiter);
+app.use('/api/auth/forgot-password', passwordResetLimiter);
+app.use('/api/auth/reset-password', passwordResetLimiter);
 app.use('/api/auth', authLimiter, authRoutes);
 
-// Public API routes
+// API routes
+app.use('/api/files', filesRoutes);
 app.use('/api', marketplaceRoutes);
 app.use('/api', paymentsRoutes);
 app.use('/api', projectRoutes);

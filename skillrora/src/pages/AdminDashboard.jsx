@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, CheckCircle, ExternalLink, Flag, History, RefreshCw, Shield, Star, Users, Wallet } from 'lucide-react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
+import SEO from '../components/SEO.jsx'
 import { api } from '../lib/api.js'
 import { useLanguage } from '../context/LanguageContext.jsx'
 
@@ -100,6 +101,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="page">
+      <SEO title="Admin Console | Skillrora" noIndex />
       <Header active="admin" />
       <main className="sk-container">
         {/* Header */}

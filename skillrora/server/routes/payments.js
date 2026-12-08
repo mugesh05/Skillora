@@ -50,23 +50,12 @@ router.post('/payments/escrow/verify', requireAuth, requireRole('client'), async
 
 /**
  * Release escrow funds to freelancer after buyer approval.
- * Body: { orderId }
+ * Requires verified on-chain release via /api/orders/:id/escrow/release.
  */
-router.post('/payments/release', requireAuth, requireRole('client'), (req, res) => {
-  const { orderId } = req.body || {};
-  if (!orderId) return res.status(400).json({ error: 'orderId required' });
-  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
-  if (!order) return res.status(404).json({ error: 'Order not found' });
-  if (order.client_id !== req.user.id) return res.status(403).json({ error: 'Not authorized' });
-  if (!['in_escrow', 'work_delivered'].includes(order.escrow_status)) {
-    return res.status(400).json({ error: 'Escrow not in releasable state' });
-  }
-  // In a real implementation we would call the smart contract to release funds.
-  // Here we simply mark as released.
-  const now = new Date().toISOString();
-  db.prepare('UPDATE orders SET escrow_status = ?, escrow_verified_at = ?, release_tx_hash = ? WHERE id = ?')
-    .run('approved_released', now, 'manual-release-' + Date.now(), orderId);
-  return res.json({ success: true, message: 'Funds released' });
+router.post('/payments/release', requireAuth, requireRole('client'), (_req, res) => {
+  return res.status(400).json({
+    error: 'Direct placeholder release is disabled. Use POST /api/orders/:id/escrow/release with a configured escrow contract.',
+  });
 });
 
 export default router;

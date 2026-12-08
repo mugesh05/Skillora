@@ -1,0 +1,23 @@
+[
+  {
+    "AllowedOrigins": [
+      "https://skillrora.onrender.com",
+      "http://localhost:5173"
+    ],
+    "AllowedMethods": [
+      "GET",
+      "PUT",
+      "HEAD"
+    ],
+    "AllowedHeaders": [
+      "Content-Type",
+      "Content-Length",
+      "Content-MD5",
+      "x-amz-checksum-sha256"
+    ],
+    "ExposeHeaders": [
+      "ETag"
+    ],
+    "MaxAgeSeconds": 3600
+  }
+]

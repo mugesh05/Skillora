@@ -5,6 +5,7 @@ import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
 import { CATEGORIES } from '../data/categories.js'
 import { api } from '../lib/api.js'
+import { uploadFile } from '../lib/r2Upload.js'
 
 const CRYPTO_CURRENCIES = ['USDT', 'USDC', 'ETH', 'BTC']
 const CRYPTO_NETWORKS = ['Polygon', 'Ethereum', 'Arbitrum', 'Bitcoin']
@@ -65,10 +66,8 @@ export default function CreateGig() {
   const uploadCover = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    const fd = new FormData()
-    fd.append('image', file)
     try {
-      const res = await api('/api/uploads/image', { method: 'POST', body: fd })
+      const res = await uploadFile({ file, category: 'portfolio' })
       setForm((f) => ({ ...f, cover_image: res.url }))
     } catch (err) {
       setMsg({ type: 'error', text: err.message })

@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import multer from 'multer'
 import path from 'node:path'
-import { db, uploadsDir, BLOCK_EXPLORERS } from '../db.js'
+import { db, runTransaction, uploadsDir, BLOCK_EXPLORERS } from '../db.js'
 import { requireAuth, requireRole, safeJson, sanitizeUser } from '../middleware/auth.js';
 import { verifyEscrowTransaction } from '../services/blockchainVerifier.js';
 import { ethers } from 'ethers';
@@ -315,7 +315,7 @@ router.post('/orders/:id/escrow/deposit', requireAuth, requireRole('client'), as
 
     // Perform atomic DB update within a transaction
     const now = new Date().toISOString();
-    const txn = db.transaction(() => {
+    runTransaction(() => {
       db.prepare(`
         UPDATE orders SET
           status = 'in_progress',
@@ -353,7 +353,6 @@ router.post('/orders/:id/escrow/deposit', requireAuth, requireRole('client'), as
         order.id
       );
     });
-    txn();
 
     // Notification to freelancer
     db.prepare(`INSERT INTO notifications (user_id, type, title, body, link) VALUES (?, 'escrow', 'Escrow Deposit Confirmed', ?, '/orders')`)

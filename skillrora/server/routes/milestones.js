@@ -47,7 +47,7 @@ router.post('/:id/deposit', requireAuth, requireRole('client'), async (req, res)
       recipient: process.env.ESCROW_ADDRESS,
       amount: Number(milestone.amount),
     });
-    db.prepare('UPDATE milestones SET escrow_tx_hash = ?, escrow_confirmations = ?, status = ?, escrow_verified_at = datetime("now") WHERE id = ?')
+    db.prepare(`UPDATE milestones SET escrow_tx_hash = ?, escrow_confirmations = ?, status = ?, escrow_verified_at = datetime('now') WHERE id = ?`)
       .run(txHash, verification.confirmations || 0, 'deposited', id);
     res.json({ success: true, milestone: db.prepare('SELECT * FROM milestones WHERE id = ?').get(id) });
   } catch (e) {
@@ -66,7 +66,7 @@ router.post('/:id/release', requireAuth, requireRole('client'), async (req, res)
     return res.status(403).json({ error: 'Not authorized to release this milestone' });
   }
   if (milestone.status !== 'deposited') return res.status(400).json({ error: 'Milestone not deposited' });
-  db.prepare('UPDATE milestones SET status = ?, escrow_verified_at = datetime("now") WHERE id = ?')
+  db.prepare(`UPDATE milestones SET status = ?, escrow_verified_at = datetime('now') WHERE id = ?`)
     .run('released', id);
   res.json({ success: true, milestone: db.prepare('SELECT * FROM milestones WHERE id = ?').get(id) });
 });

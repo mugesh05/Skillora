@@ -30,7 +30,7 @@ router.patch('/:id', requireAuth, requireRole('admin'), (req, res) => {
   const { status, admin_reply } = req.body || {};
   const ticket = db.prepare('SELECT * FROM tickets WHERE id = ?').get(id);
   if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
-  const stmt = db.prepare('UPDATE tickets SET status = ?, admin_reply = ?, updated_at = datetime("now") WHERE id = ?');
+  const stmt = db.prepare(`UPDATE tickets SET status = ?, admin_reply = ?, updated_at = datetime('now') WHERE id = ?`);
   stmt.run(status || ticket.status, admin_reply ?? ticket.admin_reply, id);
   res.json({ ticket: db.prepare('SELECT * FROM tickets WHERE id = ?').get(id) });
 });

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, Clock, MessageSquare, RotateCcw, ShieldCheck, ExternalLink } from 'lucide-react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
+import SEO from '../components/SEO.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { api } from '../lib/api.js'
@@ -94,6 +95,11 @@ export default function ServiceDetail() {
 
   return (
     <div className="page">
+      <SEO
+        title={`${gig.title} | Skillrora`}
+        description={gig.description?.slice(0, 155)}
+        ogImage={gig.cover_image}
+      />
       <Header active="explore" />
       <main className="sk-container">
         <div style={{ fontSize: 13, color: 'var(--sk-muted)', marginBottom: 16 }}>
