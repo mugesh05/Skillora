@@ -258,6 +258,33 @@ test('R2 presigned upload, magic-byte rejection, quota tracking, chat privacy, a
   assert.equal(authDl.data.expiresIn, 120);
   assert.ok(authDl.data.downloadUrl);
 
+  // Private chat attachment must NOT be accessible via /api/files/public/:id
+  const pubPrivateAttempt = await fetch(`${baseUrl}/api/files/public/${goodPresign.data.fileId}`, { redirect: 'manual' });
+  assert.equal(pubPrivateAttempt.status, 404);
+
+  // Public profile photo IS accessible via /api/files/public/:id (302 redirect to presigned URL)
+  const avatarPresign = await reqJson('/api/files/presign-upload', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      category: 'profile-photos',
+      filename: 'avatar.png',
+      contentType: 'image/png',
+      fileSize: validPng.length,
+    },
+  });
+  assert.equal(avatarPresign.status, 201);
+  mockR2Objects.set(avatarPresign.data.objectKey, validPng);
+  const avatarComplete = await reqJson(`/api/files/${avatarPresign.data.fileId}/complete`, {
+    method: 'POST',
+    token: tokenA,
+  });
+  assert.equal(avatarComplete.status, 200);
+  assert.equal(avatarComplete.data.publicUrl, `/api/files/public/${avatarPresign.data.fileId}`);
+  const pubRedirect = await fetch(`${baseUrl}${avatarComplete.data.publicUrl}`, { redirect: 'manual' });
+  assert.equal(pubRedirect.status, 302);
+  assert.ok(pubRedirect.headers.get('location'));
+
   // 3. Cleanup releases expired temporary uploads
   const tempPresign = await reqJson('/api/files/presign-upload', {
     method: 'POST',

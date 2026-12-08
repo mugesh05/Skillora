@@ -22,6 +22,7 @@ import gigExtrasRoutes from './routes/gig_extras.js';
 import milestonesRoutes from './routes/milestones.js';
 import favoritesRoutes from './routes/favorites.js';
 import filesRoutes from './routes/files.js';
+import { isR2Configured } from './services/r2Storage.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
@@ -33,7 +34,18 @@ app.set('trust proxy', 1);
 
 app.use(
   helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        imgSrc: ["'self'", "data:", "blob:", "https://images.unsplash.com", "https://*.r2.cloudflarestorage.com"],
+        connectSrc: ["'self'", "ws:", "wss:", "https://*.r2.cloudflarestorage.com"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
     crossOriginEmbedderPolicy: false,
   })
 );
@@ -44,7 +56,9 @@ const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
   .map((o) => o.trim())
   .filter(Boolean);
 
-app.use('/uploads', express.static(uploadsDir));
+if (!isR2Configured() && process.env.NODE_ENV !== 'production') {
+  app.use('/uploads', express.static(uploadsDir));
+}
 app.use(
   cors({
     origin: (origin, callback) => {

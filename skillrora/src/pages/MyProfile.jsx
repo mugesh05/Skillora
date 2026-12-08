@@ -5,6 +5,7 @@ import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { api } from '../lib/api.js'
+import { uploadFile } from '../lib/r2Upload.js'
 
 function ProfileCompletion({ pct }) {
   const color = pct >= 80 ? 'var(--sk-success)' : pct >= 50 ? '#f59e0b' : '#ef4444'
@@ -78,11 +79,15 @@ export default function MyProfile() {
   const uploadAvatar = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    const fd = new FormData()
-    fd.append('avatar', file)
     try {
-      const res = await api('/api/profile/avatar', { method: 'POST', body: fd })
-      setUser(res.user)
+      const uploaded = await uploadFile({ file, category: 'profile-photos' })
+      if (uploaded.storage === 'r2') {
+        const me = await api('/api/auth/me')
+        setUser(me.user)
+      } else {
+        const res = await api('/api/profile', { method: 'PUT', body: { avatar_url: uploaded.url } })
+        setUser(res.user)
+      }
       setMsg({ type: 'success', text: 'Profile picture updated.' })
     } catch (err) {
       setMsg({ type: 'error', text: err.message })

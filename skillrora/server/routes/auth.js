@@ -75,15 +75,18 @@ router.post('/register', (req, res) => {
     '/select-role'
   )
 
-  const baseUrl = process.env.APP_URL || process.env.CORS_ORIGIN || 'http://localhost:5000'
-  const verificationUrl = `${baseUrl.replace(/\/$/, '')}/api/auth/verify-email?token=${verificationToken}`
-  transporter.sendMail({
-    from: process.env.EMAIL_FROM || 'no-reply@skillrora.com',
-    to: email.trim(),
-    subject: 'Skillrora Email Verification',
-    text: `Please verify your email by clicking the link: ${verificationUrl}`,
-    html: `<p>Please verify your email by clicking <a href="${verificationUrl}">here</a>.</p>`
-  }).catch(err => console.error('Email send error:', err))
+  // Send verification email only when SMTP_HOST is configured
+  if (process.env.SMTP_HOST) {
+    const baseUrl = process.env.APP_URL || process.env.CORS_ORIGIN || 'http://localhost:5000'
+    const verificationUrl = `${baseUrl.replace(/\/$/, '')}/api/auth/verify-email?token=${verificationToken}`
+    transporter.sendMail({
+      from: process.env.EMAIL_FROM || 'no-reply@skillrora.com',
+      to: email.trim(),
+      subject: 'Skillrora Email Verification',
+      text: `Please verify your email by clicking the link: ${verificationUrl}`,
+      html: `<p>Please verify your email by clicking <a href="${verificationUrl}">here</a>.</p>`
+    }).catch(err => console.error('Email send error:', err))
+  }
   const token = signToken(user)
   res.status(201).json({ token, user: sanitizeUser(user), message: 'Please verify your email address. Check your inbox for the verification link.' })
 })

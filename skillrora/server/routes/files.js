@@ -203,14 +203,35 @@ router.post('/:id/complete', requireAuth, uploadLimiter, async (req, res) => {
         WHERE user_id = ?
       `).run(file.file_size, obj.contentLength, file.owner_user_id);
 
+      if (file.category === 'profile-photos') {
+        db.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').run(`/api/files/public/${file.id}`, file.owner_user_id);
+      }
+
       logFileAudit(file.id, req.user.id, 'upload_verified', `SHA256=${obj.checksum}`);
     });
 
     const updated = db.prepare('SELECT * FROM file_metadata WHERE id = ?').get(file.id);
-    return res.json({ ok: true, file: updated });
+    return res.json({
+      ok: true,
+      file: updated,
+      ...(updated.visibility === 'public' ? { publicUrl: `/api/files/public/${updated.id}` } : {}),
+    });
   } catch (err) {
     return res.status(400).json({ error: err.message || 'Unable to verify uploaded object in R2.' });
   }
+});
+
+router.get('/public/:id', async (req, res) => {
+  const file = db.prepare('SELECT * FROM file_metadata WHERE id = ?').get(Number(req.params.id));
+  if (!file || file.upload_status !== 'verified' || file.visibility !== 'public') {
+    return res.status(404).json({ error: 'Public file not found.' });
+  }
+  const downloadUrl = await createPresignedDownloadUrl({
+    objectKey: file.object_key,
+    filename: file.original_filename,
+    expiresIn: 120,
+  });
+  return res.redirect(302, downloadUrl);
 });
 
 router.get('/:id/download-url', requireAuth, async (req, res) => {

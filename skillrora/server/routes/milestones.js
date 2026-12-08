@@ -1,5 +1,6 @@
 // server/routes/milestones.js
 import express from 'express';
+import { ethers } from 'ethers';
 import { db } from '../db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { verifyEscrowTransaction } from '../services/blockchainVerifier.js';
@@ -66,9 +67,33 @@ router.post('/:id/release', requireAuth, requireRole('client'), async (req, res)
     return res.status(403).json({ error: 'Not authorized to release this milestone' });
   }
   if (milestone.status !== 'deposited') return res.status(400).json({ error: 'Milestone not deposited' });
-  db.prepare(`UPDATE milestones SET status = ?, escrow_verified_at = datetime('now') WHERE id = ?`)
-    .run('released', id);
-  res.json({ success: true, milestone: db.prepare('SELECT * FROM milestones WHERE id = ?').get(id) });
+  if (!process.env.ESCROW_ADDRESS || !process.env.PRIVATE_KEY) {
+    return res.status(503).json({ error: 'Escrow contract not configured' });
+  }
+  const providerUrl = {
+    Polygon: process.env.RPC_POLYGON_AMOY,
+    Ethereum: process.env.RPC_ETHEREUM_SEPOLIA,
+    Arbitrum: process.env.RPC_ARBITRUM_SEPOLIA,
+  }[milestone.crypto_network || 'Polygon'];
+  if (!providerUrl) {
+    return res.status(503).json({ error: 'RPC URL not configured for network' });
+  }
+  try {
+    const provider = new ethers.JsonRpcProvider(providerUrl);
+    const signer = new ethers.Wallet(process.env.PRIVATE_KEY, provider);
+    const contract = new ethers.Contract(process.env.ESCROW_ADDRESS, ['function release(uint256 _milestoneId) external'], signer);
+    const tx = await contract.release(BigInt(req.body?.onChainMilestoneId || milestone.id));
+    const receipt = await tx.wait();
+    if (!receipt || receipt.status !== 1) {
+      return res.status(400).json({ error: 'On-chain milestone release failed' });
+    }
+    db.prepare(`UPDATE milestones SET status = ?, escrow_tx_hash = ?, escrow_verified_at = datetime('now') WHERE id = ?`)
+      .run('released', receipt.hash || receipt.transactionHash, id);
+    res.json({ success: true, releaseTx: receipt.hash || receipt.transactionHash, milestone: db.prepare('SELECT * FROM milestones WHERE id = ?').get(id) });
+  } catch (e) {
+    console.error('Milestone release error:', e);
+    res.status(400).json({ error: e.message || 'On-chain milestone release failed' });
+  }
 });
 
 export default router;

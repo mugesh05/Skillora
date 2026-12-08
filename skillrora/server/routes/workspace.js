@@ -394,10 +394,11 @@ router.post('/orders/:id/escrow/release', requireAuth, requireRole('client'), as
     const provider = new ethers.JsonRpcProvider(providerUrl);
     const signer = new ethers.Wallet(process.env.PRIVATE_KEY, provider);
     const escrowAbi = [
-      'function release() external',
+      'function release(uint256 _milestoneId) external',
     ];
     const contract = new ethers.Contract(process.env.ESCROW_ADDRESS, escrowAbi, signer);
-    const tx = await contract.release();
+    const onChainId = BigInt(req.body?.milestoneId || order.id);
+    const tx = await contract.release(onChainId);
     const receipt = await tx.wait();
 
     const now = new Date().toISOString();
@@ -828,9 +829,12 @@ router.post('/conversations/:id/messages', requireAuth, (req, res) => {
     return res.status(403).json({ error: 'Access denied.' })
   }
   const content = String(req.body?.content || '').trim()
-  if (!content) return res.status(400).json({ error: 'Message cannot be empty.' })
+  const attachmentUrl = String(req.body?.attachment_url || '').trim().slice(0, 500)
+  const attachmentName = String(req.body?.attachment_name || '').trim().slice(0, 255)
+  if (!content && !attachmentUrl) return res.status(400).json({ error: 'Message cannot be empty.' })
 
-  const result = db.prepare('INSERT INTO messages (conversation_id, sender_id, content) VALUES (?, ?, ?)').run(conv.id, req.user.id, content)
+  const result = db.prepare('INSERT INTO messages (conversation_id, sender_id, content, attachment_url, attachment_name) VALUES (?, ?, ?, ?, ?)')
+    .run(conv.id, req.user.id, content || (attachmentName ? `Attached: ${attachmentName}` : 'Attachment'), attachmentUrl, attachmentName)
   db.prepare("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?").run(conv.id)
 
   const peerId = conv.user1_id === req.user.id ? conv.user2_id : conv.user1_id

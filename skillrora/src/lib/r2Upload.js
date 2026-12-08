@@ -50,13 +50,14 @@ export async function uploadFile({
       method: 'POST',
     });
 
+    const isPublic = completed.publicUrl || ['profile-photos', 'portfolio'].includes(category);
     return {
       storage: 'r2',
       fileId: presign.fileId,
       objectKey: presign.objectKey,
       filename: file.name,
       file: completed.file,
-      url: `/api/files/${presign.fileId}/download-url`,
+      url: isPublic ? `/api/files/public/${presign.fileId}` : `/api/files/${presign.fileId}/download-url`,
     };
   } catch (err) {
     // Graceful local-dev fallback when server responds 503 (R2 credentials not set)

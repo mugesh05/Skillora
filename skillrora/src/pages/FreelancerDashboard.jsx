@@ -6,6 +6,7 @@ import Footer from '../components/Footer.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useWallet } from '../context/WalletContext.jsx'
 import { api } from '../lib/api.js'
+import { uploadFile } from '../lib/r2Upload.js'
 
 const CRYPTO_CURRENCIES = ['USDT', 'USDC', 'ETH', 'BTC']
 
@@ -62,11 +63,15 @@ export default function FreelancerDashboard() {
   const uploadAvatar = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    const fd = new FormData()
-    fd.append('avatar', file)
     try {
-      const res = await api('/api/profile/avatar', { method: 'POST', body: fd })
-      setUser(res.user)
+      const uploaded = await uploadFile({ file, category: 'profile-photos' })
+      if (uploaded.storage === 'r2') {
+        const me = await api('/api/auth/me')
+        setUser(me.user)
+      } else {
+        const res = await api('/api/profile', { method: 'PUT', body: { avatar_url: uploaded.url } })
+        setUser(res.user)
+      }
       setMsg({ type: 'success', text: 'Profile picture updated.' })
       load()
     } catch (err) {

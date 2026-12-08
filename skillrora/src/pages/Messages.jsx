@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Send } from 'lucide-react'
+import { Paperclip, Send } from 'lucide-react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
+import SEO from '../components/SEO.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { api } from '../lib/api.js'
+import { uploadFile, getPrivateDownloadUrl } from '../lib/r2Upload.js'
 
 export default function Messages() {
   const { user } = useAuth()
@@ -13,6 +15,8 @@ export default function Messages() {
   const [filter, setFilter] = useState('all')
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [chatErr, setChatErr] = useState('')
   const endRef = useRef(null)
 
   const loadConvs = useCallback(async () => {
@@ -51,11 +55,54 @@ export default function Messages() {
     const content = draft.trim()
     if (!content || !activeId) return
     setDraft('')
+    setChatErr('')
     try {
       await api(`/api/conversations/${activeId}/messages`, { method: 'POST', body: { content } })
       await loadMessages(activeId)
       await loadConvs()
-    } catch { /* ignore */ }
+    } catch (err) {
+      setChatErr(err.message || 'Failed to send message.')
+    }
+  }
+
+  const handleAttach = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file || !activeId) return
+    setUploading(true)
+    setChatErr('')
+    try {
+      const uploaded = await uploadFile({ file, category: 'chat-attachments', conversationId: activeId })
+      await api(`/api/conversations/${activeId}/messages`, {
+        method: 'POST',
+        body: {
+          content: draft.trim() || `Attached: ${file.name}`,
+          attachment_url: uploaded.url,
+          attachment_name: file.name,
+        },
+      })
+      setDraft('')
+      await loadMessages(activeId)
+      await loadConvs()
+    } catch (err) {
+      setChatErr(err.message || 'Attachment upload failed.')
+    } finally {
+      setUploading(false)
+      e.target.value = ''
+    }
+  }
+
+  const openAttachment = async (attUrl) => {
+    const match = String(attUrl || '').match(/^\/api\/files\/(\d+)\/download-url$/)
+    if (match) {
+      try {
+        const res = await getPrivateDownloadUrl(match[1])
+        window.open(res.downloadUrl, '_blank', 'noopener,noreferrer')
+      } catch (err) {
+        setChatErr(err.message || 'Unable to access attachment.')
+      }
+      return
+    }
+    window.open(attUrl, '_blank', 'noopener,noreferrer')
   }
 
   const active = convs.find((c) => c.id === activeId)
@@ -63,6 +110,7 @@ export default function Messages() {
 
   return (
     <div className="page">
+      <SEO title="Messages | Skillrora" noIndex />
       <Header />
       <main className="sk-container">
         <div style={{ marginBottom: 20 }}>
@@ -135,6 +183,29 @@ export default function Messages() {
                           lineHeight: 1.5,
                         }}>
                           {m.content}
+                          {m.attachment_url && (
+                            <div style={{ marginTop: 6 }}>
+                              <button
+                                type="button"
+                                onClick={() => openAttachment(m.attachment_url)}
+                                style={{
+                                  background: mine ? 'rgba(255,255,255,0.18)' : 'var(--sk-surface-soft)',
+                                  color: 'inherit',
+                                  border: 'none',
+                                  borderRadius: 6,
+                                  padding: '4px 8px',
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                }}
+                              >
+                                <Paperclip size={12} /> {m.attachment_name || 'Download attachment'}
+                              </button>
+                            </div>
+                          )}
                         </div>
                         <small style={{ display: 'block', fontSize: 11, color: 'var(--sk-muted)', marginTop: 4, textAlign: mine ? 'right' : 'left' }}>
                           {m.created_at}
@@ -145,7 +216,12 @@ export default function Messages() {
                   <div ref={endRef} />
                 </div>
 
-                <form onSubmit={send} style={{ padding: 14, borderTop: '1px solid var(--sk-border)', display: 'flex', gap: 10, background: 'var(--sk-surface)' }}>
+                {chatErr && <div className="sk-alert error" style={{ margin: '8px 14px 0' }}>{chatErr}</div>}
+                <form onSubmit={send} style={{ padding: 14, borderTop: '1px solid var(--sk-border)', display: 'flex', gap: 10, background: 'var(--sk-surface)', alignItems: 'center' }}>
+                  <label className="sk-btn sk-btn-outline sk-btn-sm" style={{ cursor: uploading ? 'wait' : 'pointer', padding: '9px 11px' }} title="Attach file (max 10 MB)">
+                    <Paperclip size={16} />
+                    <input type="file" onChange={handleAttach} disabled={uploading} style={{ display: 'none' }} />
+                  </label>
                   <input className="sk-input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message..." />
                   <button type="submit" className="sk-btn sk-btn-primary" aria-label="Send message"><Send size={16} /> Send</button>
                 </form>
