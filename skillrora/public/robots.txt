@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /signup
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /client-dashboard
+Disallow: /orders
+Disallow: /messages
+Disallow: /payments
+Disallow: /notifications
+Disallow: /my-profile
+Disallow: /api
+Sitemap: /sitemap.xml
