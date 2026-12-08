@@ -9,13 +9,20 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: skillrora
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout repository (SHA-1 and SHA-256 compatible)
+        working-directory: ${{ github.workspace }}
+        run: |
+          git clone --no-checkout --depth=1 "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+          git fetch --depth=1 origin "${{ github.ref }}" || git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout FETCH_HEAD
+          git remote set-url origin "https://github.com/${{ github.repository }}.git"
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
