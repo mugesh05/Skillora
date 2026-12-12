@@ -499,6 +499,9 @@ router.put('/orders/:id/status', requireAuth, (req, res) => {
   if (status === 'completed' && req.user.id !== order.client_id) {
     return res.status(403).json({ error: 'Only the client can approve and complete an order.' })
   }
+  if (status === 'completed' && escrowMode() !== 'simulated') {
+    return res.status(503).json({ error: 'Order completion requires a verified escrow release.' })
+  }
 
   const newEscrow = status === 'delivered' ? 'work_delivered' : status === 'completed' ? 'approved_released' : order.escrow_status
 
@@ -550,6 +553,9 @@ router.post('/orders/:id/submit', requireAuth, requireRole('freelancer'), (req, 
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id))
   if (!order) return res.status(404).json({ error: 'Order not found.' })
   if (order.freelancer_id !== req.user.id) return res.status(403).json({ error: 'Only the assigned freelancer can submit work.' })
+  if (!['in_escrow', 'work_delivered'].includes(order.escrow_status)) {
+    return res.status(409).json({ error: 'A verified escrow deposit is required before work can be submitted.' })
+  }
   if (!['in_progress', 'in_revision', 'requirements', 'in_escrow'].includes(order.status) &&
       order.escrow_status !== 'in_escrow') {
     return res.status(400).json({ error: 'Order is not in an active state for submission.' })
@@ -661,6 +667,9 @@ router.post('/orders/:id/revision', requireAuth, requireRole('client'), (req, re
 
 // ─── Accept Work & Complete Order ─────────────────────────────────────────────
 router.post('/orders/:id/accept', requireAuth, requireRole('client'), (req, res) => {
+  if (escrowMode() !== 'simulated') {
+    return res.status(503).json({ error: 'Simulated escrow release is disabled. Use a reviewed on-chain release flow.' })
+  }
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id))
   if (!order) return res.status(404).json({ error: 'Order not found.' })
   if (order.client_id !== req.user.id) return res.status(403).json({ error: 'Only the client can accept delivered work.' })

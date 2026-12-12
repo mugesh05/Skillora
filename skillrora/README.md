@@ -4,7 +4,7 @@ Skillrora is a React/Vite freelance marketplace with an Express API and SQLite s
 
 ## Local setup
 
-Requirements: Node.js 22.12 or later and npm.
+Requirements: Node.js 22.13 or later and npm. The backend uses `node:sqlite`, which is available without an experimental flag starting in Node.js 22.13.
 
 ```powershell
 npm ci --include=dev

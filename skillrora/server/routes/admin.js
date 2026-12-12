@@ -87,8 +87,8 @@ router.get('/disputes', (_req, res) => {
 })
 
 router.put('/disputes/:id/resolve', (req, res) => {
-  if (escrowMode() === 'onchain') {
-    return res.status(501).json({ error: 'On-chain dispute settlement is not implemented. No escrow or payment state was changed.' })
+  if (escrowMode() !== 'simulated') {
+    return res.status(503).json({ error: 'Dispute settlement is disabled until a reviewed escrow settlement flow is available. No payment state was changed.' })
   }
   const { resolution, admin_notes = '' } = req.body || {}
   if (!['release_to_freelancer', 'refund_to_client'].includes(resolution)) {

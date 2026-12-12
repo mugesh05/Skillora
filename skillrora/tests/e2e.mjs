@@ -10,11 +10,10 @@ async function call(method, path, token, body) {
   return { s: r.status, j }
 }
 const login = async (e, p) => (await call('POST', '/auth/login', null, { email: e, password: p })).j?.token
-const hash = () => '0x' + [...Array(64)].map(() => Math.floor(Math.random() * 16).toString(16)).join('')
 const short = (r) => JSON.stringify(r).slice(0, 220)
 
 // --- public
-let r = await call('GET', '/health'); ok('health', r.s === 200)
+let r = await call('GET', '/health'); ok('health and disabled escrow mode', r.s === 200 && r.j?.escrowMode === 'disabled')
 r = await call('GET', '/home'); ok('/api/home (categories, featured gigs)', r.s === 200 && r.j?.featuredGigs?.length > 0, short(r))
 r = await call('GET', '/gigs'); const gigs = r.j?.items || []; ok('gigs list', r.s === 200 && gigs.length > 0)
 r = await call('GET', '/freelancers'); ok('freelancers list', r.s === 200 && r.j?.items?.length > 0)
@@ -55,43 +54,33 @@ for (const [m, p, b] of [['POST', '/offers', { gig_id: gig.id, price: 5 }], ['GE
 
 // --- order + escrow
 r = await call('POST', '/orders', buyer, { gig_id: gig.id }); const order = r.j?.order; ok('create order', r.s === 201 && order, short(r))
-r = await call('POST', `/orders/${order.id}/escrow/deposit`, buyer, { tx_hash: 'short' }); ok('deposit rejects bad hash', r.s === 400)
-r = await call('POST', `/orders/${order.id}/escrow/deposit`, sellerTok, { tx_hash: hash() }); ok('seller cannot deposit', r.s === 403)
-const h1 = hash()
-r = await call('POST', `/orders/${order.id}/escrow/deposit`, buyer, { tx_hash: h1 }); ok('escrow deposit (simulated)', r.s === 200 && r.j?.order?.escrow_status === 'in_escrow', short(r))
-r = await call('POST', `/orders/${order.id}/escrow/deposit`, buyer, { tx_hash: hash() }); ok('double deposit blocked', r.s === 400)
-r = await call('POST', '/orders', buyer, { gig_id: gig.id }); const order2 = r.j?.order
-r = await call('POST', `/orders/${order2.id}/escrow/deposit`, buyer, { tx_hash: h1 }); ok('tx hash replay blocked', r.s === 409, short(r))
-r = await call('GET', '/payments/escrow/config', buyer); ok('escrow config endpoint', r.s === 200 && r.j?.mode === 'simulated')
-
+r = await call('POST', `/orders/${order.id}/escrow/deposit`, sellerTok, { tx_hash: '0x' }); ok('seller cannot deposit', r.s === 403)
+r = await call('POST', `/orders/${order.id}/escrow/deposit`, buyer, { tx_hash: '0x' }); ok('disabled escrow rejects deposit', r.s === 503, short(r))
 // --- delivery flow
-r = await call('POST', `/orders/${order.id}/submit`, sellerTok, { message: 'Here is the work', delivery_links: ['https://example.com/a'] }); ok('freelancer submits work', r.s === 200 || r.s === 201, short(r))
-r = await call('GET', `/orders/${order.id}/submissions`, buyer); ok('buyer sees submissions', r.s === 200, short(r))
-r = await call('POST', `/orders/${order.id}/revision`, buyer, { feedback: 'tweak colors' }); ok('buyer requests revision', r.s === 200 || r.s === 201, short(r))
-r = await call('POST', `/orders/${order.id}/submit`, sellerTok, { message: 'Revised', delivery_links: ['https://example.com/b'] }); ok('freelancer resubmits', r.s === 200 || r.s === 201, short(r))
-r = await call('POST', `/orders/${order.id}/accept`, buyer, {}); ok('buyer accepts delivery', r.s === 200, short(r))
-r = await call('POST', `/orders/${order.id}/escrow/release`, buyer); const releasedAlready = r.s === 400
-ok('escrow release (simulated) or already released on accept', (r.s === 200 && r.j?.order?.escrow_status === 'approved_released') || releasedAlready, short(r))
+r = await call('POST', `/orders/${order.id}/submit`, sellerTok, { message: 'Here is the work', delivery_links: ['https://example.com/a'] }); ok('unfunded order rejects work submission', r.s === 409, short(r))
+r = await call('POST', `/orders/${order.id}/accept`, buyer, {}); ok('disabled escrow rejects release', r.s === 503, short(r))
+r = await call('PUT', `/orders/${order.id}/status`, buyer, { status: 'completed' }); ok('disabled escrow rejects manual completion', r.s === 503, short(r))
 r = await call('GET', '/orders', buyer); const mine = r.j?.items?.find((o) => o.id === order.id)
-ok('order final state completed + released', mine?.status === 'completed' && mine?.escrow_status === 'approved_released', JSON.stringify({ s: mine?.status, e: mine?.escrow_status }))
-r = await call('POST', `/orders/${order.id}/review`, buyer, { rating: 5, comment: 'Great work!' }); ok('buyer review', r.s === 200 || r.s === 201, short(r))
+ok('unfunded order remains pending', mine?.status === 'requirements' && mine?.escrow_status === 'pending_deposit', JSON.stringify({ s: mine?.status, e: mine?.escrow_status }))
+r = await call('POST', `/orders/${order.id}/review`, buyer, { rating: 5, comment: 'Great work!' }); ok('uncompleted order cannot be reviewed', r.s === 400, short(r))
 r = await call('GET', '/payments', buyer); ok('payments list', r.s === 200)
 
 // --- dispute flow
-r = await call('POST', `/orders/${order2.id}/escrow/deposit`, buyer, { tx_hash: hash() }); ok('order2 deposit', r.s === 200, short(r))
-r = await call('POST', `/orders/${order2.id}/dispute`, buyer, { reason: 'The work was never delivered after the deadline passed', evidence: [] }); ok('open dispute', r.s === 200 || r.s === 201, short(r))
+r = await call('POST', `/orders/${order.id}/dispute`, buyer, { reason: 'The work was never delivered after the deadline passed', evidence: [] }); ok('open dispute', r.s === 201, short(r))
 const disputes = (await call('GET', '/admin/disputes', adminTok)).j?.items || []
-const d = disputes.find((x) => x.order_id === order2.id); ok('admin sees dispute', !!d)
-r = await call('PUT', `/admin/disputes/${d?.id}/resolve`, adminTok, { resolution: 'refund_to_client', admin_notes: 'ok' }); ok('admin resolves dispute', r.s === 200, short(r))
+const d = disputes.find((x) => x.order_id === order.id); ok('admin sees dispute', !!d)
+r = await call('PUT', `/admin/disputes/${d?.id}/resolve`, adminTok, { resolution: 'refund_to_client', admin_notes: 'ok' }); ok('disabled escrow blocks dispute settlement', r.s === 503, short(r))
 
 // --- milestones
-const order3 = (await call('POST', '/orders', buyer, { gig_id: gig.id })).j.order
+const order3Response = await call('POST', '/orders', buyer, { gig_id: gigs[1].id })
+const order3 = order3Response.j?.order
+ok('create second order', !!order3, short(order3Response))
 r = await call('POST', '/milestones', otherTok, { order_id: order3.id, title: 'Stranger', amount: 5 }); ok('stranger cannot create milestone', r.s === 403, r.s)
 r = await call('POST', '/milestones', buyer, { order_id: order3.id, title: 'Phase 1', amount: 50 }); const ms = r.j?.milestone; ok('buyer creates milestone', r.s === 201 && ms, short(r))
-r = await call('POST', `/milestones/${ms.id}/deposit`, sellerTok, { txHash: hash() }); ok('seller cannot deposit milestone', r.s === 403, r.s)
-r = await call('POST', `/milestones/${ms.id}/deposit`, buyer, { txHash: hash() }); ok('buyer deposits milestone', r.s === 200 && r.j?.milestone?.status === 'deposited', short(r))
+r = await call('POST', `/milestones/${ms.id}/deposit`, sellerTok, { txHash: '0x' }); ok('seller cannot deposit milestone', r.s === 403, r.s)
+r = await call('POST', `/milestones/${ms.id}/deposit`, buyer, { txHash: '0x' }); ok('disabled escrow blocks milestone deposit', r.s === 503, short(r))
 r = await call('POST', `/milestones/${ms.id}/release`, sellerTok); ok('seller cannot release milestone', r.s === 403, r.s)
-r = await call('POST', `/milestones/${ms.id}/release`, buyer); ok('buyer releases milestone', r.s === 200 && r.j?.milestone?.status === 'released', short(r))
+r = await call('POST', `/milestones/${ms.id}/release`, buyer); ok('disabled escrow blocks milestone release', r.s === 503, short(r))
 r = await call('GET', `/milestones/order/${order3.id}`, buyer); ok('list milestones', r.s === 200 && r.j?.milestones?.length === 1)
 
 // --- offers / favorites / tickets / extras
