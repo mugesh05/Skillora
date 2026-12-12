@@ -27,13 +27,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
 
 if (process.env.NODE_ENV === 'production') {
-  const missing = ['APP_URL', 'CORS_ORIGIN', 'SQLITE_PATH', 'UPLOADS_PATH']
+  const missing = ['APP_URL', 'CORS_ORIGIN', 'SQLITE_PATH', 'UPLOADS_PATH', 'JWT_SECRET', 'ADMIN_PASSWORD']
     .filter((name) => !process.env[name]?.trim())
   if (missing.length) {
     throw new Error(`Missing required production configuration: ${missing.join(', ')}`)
   }
-  if (escrowMode() !== 'onchain') {
-    throw new Error('Production startup is disabled while ESCROW_MODE is simulated.')
+  if (escrowMode() !== 'disabled') {
+    throw new Error('Production startup requires ESCROW_MODE=disabled until real escrow has been reviewed and independently tested.')
   }
 }
 

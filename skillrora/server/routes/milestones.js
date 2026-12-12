@@ -4,6 +4,7 @@ import { ethers } from 'ethers';
 import { db } from '../db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { verifyEscrowTransaction } from '../services/blockchainVerifier.js';
+import { escrowMode } from '../services/blockchainVerifier.js';
 
 const router = express.Router();
 
@@ -28,6 +29,9 @@ router.post('/', requireAuth, (req, res) => {
 
 // Deposit escrow for a milestone (client provides txHash)
 router.post('/:id/deposit', requireAuth, requireRole('client'), async (req, res) => {
+  if (escrowMode() !== 'onchain') {
+    return res.status(503).json({ error: 'On-chain escrow is disabled.' });
+  }
   const { id } = req.params;
   const { txHash } = req.body || {};
   if (!txHash) return res.status(400).json({ error: 'txHash required' });
@@ -59,6 +63,9 @@ router.post('/:id/deposit', requireAuth, requireRole('client'), async (req, res)
 
 // Release milestone escrow to freelancer (calls MilestoneEscrow contract)
 router.post('/:id/release', requireAuth, requireRole('client'), async (req, res) => {
+  if (escrowMode() !== 'onchain') {
+    return res.status(503).json({ error: 'On-chain escrow release is disabled.' });
+  }
   const { id } = req.params;
   const milestone = db.prepare('SELECT * FROM milestones WHERE id = ?').get(id);
   if (!milestone) return res.status(404).json({ error: 'Milestone not found' });

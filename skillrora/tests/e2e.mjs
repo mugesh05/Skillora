@@ -31,7 +31,14 @@ r = await call('GET', '/auth/me', buyerTok); ok('logout revokes session token', 
 buyerTok = await login(email, 'password123')
 const buyer = buyerTok
 r = await call('GET', '/auth/me', buyer); ok('/auth/me after login', r.s === 200 && r.j?.user?.email === email)
-const adminTok = await login('admin@skillrora.com', 'SkillroraAdmin123!'); ok('admin login', !!adminTok)
+const bootstrapPassword = 'E2EAdminPassword123!'
+const boot = await call('POST', '/auth/bootstrap-admin', null, {
+  bootstrapToken: process.env.ADMIN_BOOTSTRAP_TOKEN || 'e2e-bootstrap-token',
+  email: 'e2e-admin@skillrora.local',
+  password: bootstrapPassword,
+})
+ok('admin bootstrap', boot.s === 201, short(boot))
+const adminTok = await login('e2e-admin@skillrora.local', bootstrapPassword)
 const admin = (await call('GET', '/auth/me', adminTok)).j?.user
 
 const gig = gigs[0]

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db } from '../db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { verifyEscrowTransaction } from '../services/blockchainVerifier.js';
+import { escrowMode } from '../services/blockchainVerifier.js';
 
 const router = Router();
 
@@ -10,6 +11,9 @@ const router = Router();
  * Body: { orderId, txHash, network, tokenAddress, amount }
  */
 router.post('/payments/escrow/verify', requireAuth, requireRole('client'), async (req, res) => {
+  if (escrowMode() !== 'onchain') {
+    return res.status(503).json({ error: 'On-chain escrow is disabled until the production escrow implementation is reviewed and tested.' });
+  }
   const { orderId, txHash, network, tokenAddress, amount } = req.body || {};
   if (!orderId || !txHash || !network || !tokenAddress || !amount) {
     return res.status(400).json({ error: 'Missing required fields' });

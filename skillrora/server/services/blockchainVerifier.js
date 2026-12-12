@@ -14,6 +14,11 @@ const NETWORKS = {
   Arbitrum: process.env.RPC_ARBITRUM_SEPOLIA,
 };
 
+export function escrowMode() {
+  const mode = String(process.env.ESCROW_MODE || 'simulated').trim().toLowerCase();
+  return ['onchain', 'disabled', 'simulated'].includes(mode) ? mode : 'simulated';
+}
+
 /**
  * Returns an ethers provider for the given network name.
  * @param {string} network - One of 'Polygon', 'Ethereum', 'Arbitrum'.
@@ -39,6 +44,9 @@ function getProvider(network) {
  */
 export async function verifyEscrowTransaction({ txHash, network, tokenAddress, recipient, amount, minConfirmations = 3 }) {
   const provider = getProvider(network);
+  if (escrowMode() !== 'onchain') {
+    throw new Error('On-chain escrow verification is disabled.');
+  }
   // Fetch transaction receipt
   const receipt = await provider.getTransactionReceipt(txHash);
   if (!receipt) {
@@ -48,8 +56,10 @@ export async function verifyEscrowTransaction({ txHash, network, tokenAddress, r
   if (receipt.status !== 1) {
     throw new Error('Transaction failed on-chain');
   }
-  if (receipt.confirmations < minConfirmations) {
-    throw new Error(`Insufficient confirmations: ${receipt.confirmations}`);
+  const currentBlock = await provider.getBlockNumber();
+  const confirmations = receipt.blockNumber ? currentBlock - receipt.blockNumber + 1 : 0;
+  if (confirmations < minConfirmations) {
+    throw new Error(`Insufficient confirmations: ${confirmations}`);
   }
   // Ensure transaction interacts with escrow contract
   if (receipt.to?.toLowerCase() !== recipient.toLowerCase()) {
@@ -68,7 +78,7 @@ export async function verifyEscrowTransaction({ txHash, network, tokenAddress, r
     try {
       const parsed = iface.parseLog(log);
       if (parsed.name === 'Transfer' && parsed.args.to.toLowerCase() === recipient.toLowerCase()) {
-        if (parsed.args.value.eq(ethers.BigNumber.from(amount))) {
+        if (parsed.args.value === BigInt(amount)) {
           transferred = true;
           break;
         }
@@ -83,7 +93,8 @@ export async function verifyEscrowTransaction({ txHash, network, tokenAddress, r
   return {
     txHash,
     network,
-    confirmations: receipt.confirmations,
+    confirmations,
+    from: receipt.from,
     blockNumber: receipt.blockNumber,
     explorerUrl: `${getExplorerBase(network)}${txHash}`,
     verifiedAt: new Date().toISOString(),

@@ -5,6 +5,13 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+if (process.env.NODE_ENV === 'production') {
+  const missing = ['APP_URL', 'CORS_ORIGIN', 'SQLITE_PATH', 'UPLOADS_PATH', 'JWT_SECRET', 'ADMIN_PASSWORD']
+    .filter((name) => !process.env[name]?.trim())
+  if (missing.length) {
+    throw new Error(`Missing required production configuration: ${missing.join(', ')}`)
+  }
+}
 const dbPath = process.env.SQLITE_PATH || path.join(__dirname, 'skillrora.db')
 export const uploadsDir = process.env.UPLOADS_PATH || path.join(__dirname, 'uploads')
 
@@ -45,6 +52,8 @@ export function withTransaction(fn) {
   }
 }
 
+export const runTransaction = withTransaction
+
 /** Apply every server/migrations/*.sql file, statement by statement, idempotently. */
 export function runMigrations() {
   const dir = path.join(__dirname, 'migrations')
@@ -76,6 +85,10 @@ const adminSeedPassword = () => seedPassword('admin', 'ADMIN_PASSWORD', 'Skillro
 const demoSeedPassword = () => seedPassword('demo', 'DEMO_PASSWORD', 'Skillrora123!')
 
 export function initDatabase() {
+  const integrity = db.prepare('PRAGMA integrity_check').get()
+  if (integrity?.integrity_check !== 'ok') {
+    throw new Error('SQLite integrity check failed; startup aborted to prevent data loss.')
+  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -384,6 +397,43 @@ export function initDatabase() {
     `);
   }
 
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS storage_quotas (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      used_bytes INTEGER NOT NULL DEFAULT 0,
+      reserved_bytes INTEGER NOT NULL DEFAULT 0,
+      quota_limit_bytes INTEGER NOT NULL DEFAULT 104857600,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS file_metadata (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category TEXT NOT NULL,
+      object_key TEXT NOT NULL UNIQUE,
+      original_filename TEXT NOT NULL,
+      declared_content_type TEXT NOT NULL,
+      detected_content_type TEXT,
+      file_size INTEGER NOT NULL,
+      checksum TEXT,
+      visibility TEXT NOT NULL DEFAULT 'private',
+      project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+      order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+      conversation_id INTEGER REFERENCES conversations(id) ON DELETE SET NULL,
+      upload_status TEXT NOT NULL DEFAULT 'pending',
+      expires_at TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS file_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      file_id INTEGER REFERENCES file_metadata(id) ON DELETE SET NULL,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      action TEXT NOT NULL,
+      details TEXT DEFAULT '',
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+  `)
+
   runMigrations()
 
   const countRow = db.prepare('SELECT COUNT(*) as cnt FROM users').get()
@@ -418,8 +468,8 @@ export function seedDatabase() {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
-  // 1. Admin
-  insertUser.run(
+  // 1. Admin - never seed a default admin in test/bootstrap environments
+  if (process.env.NODE_ENV !== 'test') insertUser.run(
     'Skillrora Admin', 'admin@skillrora.com', adminHash, 'admin', 'AD', '#0f172a',
     'Platform Administrator & Escrow Mediator', 'Global escrow supervisor and dispute arbitrator.',
     'Official Skillrora platform administrator. Moderates escrow transactions, resolves disputes, and oversees platform security.',

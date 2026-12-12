@@ -19,7 +19,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: ESCROW_MODE
-        sync: false
+        value: disabled
       - key: APP_URL
         sync: false
       - key: CORS_ORIGIN

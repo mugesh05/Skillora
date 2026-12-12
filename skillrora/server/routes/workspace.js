@@ -4,6 +4,7 @@ import path from 'node:path'
 import { db, runTransaction, uploadsDir, BLOCK_EXPLORERS } from '../db.js'
 import { requireAuth, requireRole, safeJson, sanitizeUser } from '../middleware/auth.js';
 import { verifyEscrowTransaction } from '../services/blockchainVerifier.js';
+import { escrowMode } from '../services/blockchainVerifier.js';
 import { ethers } from 'ethers';
 
 const router = Router()
@@ -264,6 +265,9 @@ router.post('/orders', requireAuth, requireRole('client'), (req, res) => {
 
 // Escrow Deposit Handler – now verifies on‑chain transaction
 router.post('/orders/:id/escrow/deposit', requireAuth, requireRole('client'), async (req, res) => {
+  if (escrowMode() !== 'onchain') {
+    return res.status(503).json({ error: 'On-chain escrow is disabled.' });
+  }
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id));
   if (!order) return res.status(404).json({ error: 'Order not found.' });
   if (order.client_id !== req.user.id) return res.status(403).json({ error: 'Unauthorized.' });
@@ -370,6 +374,9 @@ router.post('/orders/:id/escrow/deposit', requireAuth, requireRole('client'), as
 
 // Escrow Release Handler – now calls on‑chain release
 router.post('/orders/:id/escrow/release', requireAuth, requireRole('client'), async (req, res) => {
+  if (escrowMode() !== 'onchain') {
+    return res.status(503).json({ error: 'On-chain escrow release is disabled.' });
+  }
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id));
   if (!order) return res.status(404).json({ error: 'Order not found.' });
   if (order.client_id !== req.user.id) return res.status(403).json({ error: 'Unauthorized.' });

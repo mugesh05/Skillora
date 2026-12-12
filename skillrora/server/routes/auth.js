@@ -10,6 +10,33 @@ const router = Router()
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const TINTS = ['#e6d5c8', '#d9e2ee', '#d7ece2', '#f4d9e1', '#dce4f5']
 
+router.post('/bootstrap-admin', (req, res) => {
+  const configuredToken = process.env.ADMIN_BOOTSTRAP_TOKEN
+  const suppliedToken = req.body?.bootstrapToken
+  if (!configuredToken || !suppliedToken || suppliedToken !== configuredToken) {
+    return res.status(403).json({ error: 'Invalid admin bootstrap token.' })
+  }
+  const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin'").get()
+  if (existingAdmin) {
+    return res.status(409).json({ error: 'An administrator account already exists.' })
+  }
+  const { email, password } = req.body || {}
+  if (!email || !EMAIL_RE.test(String(email).trim()) || !password || String(password).length < 12) {
+    return res.status(400).json({ error: 'A valid email and password of at least 12 characters are required.' })
+  }
+  const normalizedEmail = String(email).trim().toLowerCase()
+  if (db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail)) {
+    return res.status(409).json({ error: 'An account with this email already exists.' })
+  }
+  const name = 'Skillrora Administrator'
+  const result = db.prepare(`
+    INSERT INTO users (name, email, password_hash, role, initials, tint, title, email_verified)
+    VALUES (?, ?, ?, 'admin', 'SA', '#0f172a', 'Skillrora Administrator', 1)
+  `).run(name, normalizedEmail, bcrypt.hashSync(String(password), 12))
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(result.lastInsertRowid)
+  res.status(201).json({ user: sanitizeUser(user), token: signToken(user) })
+})
+
 function makeInitials(name) {
   return name
     .trim()
