@@ -44,9 +44,9 @@ export default function Payments() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginBottom: 20 }}>
           <div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-              <span className="sk-badge blue">BLOCKCHAIN SETTLEMENT</span>
+              <span className="sk-badge blue">PAYMENT RECORDS</span>
               <span className="sk-escrow-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <ShieldCheck size={13} /> Zero Chargeback
+                <AlertTriangle size={13} /> Verify settlement independently
               </span>
             </div>
             <h1 style={{ margin: 0, fontSize: 28 }}>Crypto Payments &amp; Escrow Ledger</h1>
@@ -64,9 +64,9 @@ export default function Payments() {
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <Coins size={28} color="var(--sk-primary)" style={{ flexShrink: 0 }} />
               <div>
-                <strong style={{ fontSize: 16, display: 'block' }}>Decentralized Multi-Chain Settlement Active</strong>
+                <strong style={{ fontSize: 16, display: 'block' }}>Escrow and payment status</strong>
                 <p style={{ margin: 0, fontSize: 13, color: 'var(--sk-muted)' }}>
-                  All platform payments are settled exclusively in <strong>USDT, USDC, ETH, or BTC</strong>. No USD or fiat custody.
+                  Application payment records are not proof of settlement. Simulated actions move no funds; verify any on-chain transaction independently.
                 </p>
               </div>
             </div>
@@ -136,7 +136,7 @@ export default function Payments() {
                   <th style={{ padding: '12px 14px' }}>Asset &amp; Network</th>
                   <th style={{ padding: '12px 14px' }}>Counterparty</th>
                   <th style={{ padding: '12px 14px' }}>Gross</th>
-                  <th style={{ padding: '12px 14px' }}>Platform Fee</th>
+                  <th style={{ padding: '12px 14px' }}>Fee (10%)</th>
                   <th style={{ padding: '12px 14px' }}>Net Payout</th>
                   <th style={{ padding: '12px 14px' }}>Escrow Status</th>
                   <th style={{ padding: '12px 14px' }}>On-Chain Proof</th>
@@ -164,14 +164,14 @@ export default function Payments() {
                       <td style={{ padding: '14px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <span className={`sk-crypto-badge ${curr.toLowerCase()}`}>{curr}</span>
-                          <span className="sk-badge gray" style={{ fontSize: 11 }}>{net}</span>
+                          <span className="sk-badge gray" style={{ fontSize: 12 }}>{net}</span>
                         </div>
                       </td>
 
                       <td style={{ padding: '14px' }}>
                         <div style={{ fontWeight: 600 }}>{user?.id === p.payer_id ? p.payee_name : p.payer_name}</div>
                         {(p.payer_wallet || p.payee_wallet) && (
-                          <div style={{ fontSize: 11, color: 'var(--sk-muted)', fontFamily: 'monospace' }}>
+                          <div style={{ fontSize: 12, color: 'var(--sk-muted)', fontFamily: 'monospace' }}>
                             {((user?.id === p.payer_id ? p.payee_wallet : p.payer_wallet) || '').slice(0, 8)}...
                           </div>
                         )}

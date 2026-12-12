@@ -3,12 +3,13 @@ import 'dotenv/config';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { authLimiter, apiLimiter, passwordResetLimiter } from './middleware/rateLimiter.js';
+import { authLimiter } from './middleware/rateLimiter.js';
 import cors from 'cors';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { initDatabase, db, uploadsDir } from './db.js';
+import { initDatabase, uploadsDir } from './db.js';
+import { escrowMode } from './services/blockchainVerifier.js';
 import authRoutes from './routes/auth.js';
 import marketplaceRoutes from './routes/marketplace.js';
 import projectRoutes from './routes/projects.js';
@@ -21,11 +22,20 @@ import ticketsRoutes from './routes/tickets.js';
 import gigExtrasRoutes from './routes/gig_extras.js';
 import milestonesRoutes from './routes/milestones.js';
 import favoritesRoutes from './routes/favorites.js';
-import filesRoutes from './routes/files.js';
-import { isR2Configured } from './services/r2Storage.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
+
+if (process.env.NODE_ENV === 'production') {
+  const missing = ['APP_URL', 'CORS_ORIGIN', 'SQLITE_PATH', 'UPLOADS_PATH']
+    .filter((name) => !process.env[name]?.trim())
+  if (missing.length) {
+    throw new Error(`Missing required production configuration: ${missing.join(', ')}`)
+  }
+  if (escrowMode() !== 'onchain') {
+    throw new Error('Production startup is disabled while ESCROW_MODE is simulated.')
+  }
+}
 
 initDatabase();
 
@@ -34,49 +44,24 @@ app.set('trust proxy', 1);
 
 app.use(
   helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-        imgSrc: ["'self'", "data:", "blob:", "https://images.unsplash.com", "https://*.r2.cloudflarestorage.com"],
-        connectSrc: ["'self'", "ws:", "wss:", "https://*.r2.cloudflarestorage.com"],
-        objectSrc: ["'none'"],
-        frameAncestors: ["'none'"],
-      },
-    },
+    contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
   })
 );
 app.use(express.json({ limit: '2mb' }));
 
-const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
-
-if (!isR2Configured() && process.env.NODE_ENV !== 'production') {
-  app.use('/uploads', express.static(uploadsDir));
-}
+app.use('/uploads', express.static(uploadsDir));
 app.use(
   cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error('Not allowed by CORS'));
-    },
+    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
     credentials: true,
   })
 );
 
-// Rate limiting
-app.use('/api', apiLimiter);
-app.use('/api/auth/forgot-password', passwordResetLimiter);
-app.use('/api/auth/reset-password', passwordResetLimiter);
+// Rate limiting for authentication routes
 app.use('/api/auth', authLimiter, authRoutes);
 
-// API routes
-app.use('/api/files', filesRoutes);
+// Public API routes
 app.use('/api', marketplaceRoutes);
 app.use('/api', paymentsRoutes);
 app.use('/api', projectRoutes);
@@ -89,27 +74,12 @@ app.use('/api/favorites', favoritesRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'skillrora-api' });
-});
-
-app.get('/sitemap.xml', (req, res) => {
-  const baseUrl = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
-  const staticPaths = ['/', '/explore', '/projects', '/talent'];
-  const gigs = db.prepare("SELECT slug FROM gigs WHERE status = 'active'").all();
-  const freelancers = db.prepare("SELECT id FROM users WHERE role = 'freelancer'").all();
-  const projects = db.prepare("SELECT id FROM projects WHERE status = 'open'").all();
-
-  const urls = [
-    ...staticPaths.map((p) => `${baseUrl}${p}`),
-    ...gigs.map((g) => `${baseUrl}/services/${encodeURIComponent(g.slug)}`),
-    ...freelancers.map((f) => `${baseUrl}/freelancers/${f.id}`),
-    ...projects.map((p) => `${baseUrl}/projects/${p.id}`),
-  ];
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
-    .map((u) => `  <url><loc>${u}</loc></url>`)
-    .join('\n')}\n</urlset>`;
-  res.type('application/xml').send(xml);
+  res.json({
+    status: 'ok',
+    service: 'skillrora-api',
+    escrowMode: escrowMode(),
+    persistentStorageConfigured: Boolean(process.env.SQLITE_PATH && process.env.UPLOADS_PATH),
+  });
 });
 
 // Catch‑all for undefined API routes

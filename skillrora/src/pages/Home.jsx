@@ -3,14 +3,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Coins, Lock, Search, ShieldCheck, Sparkles, Star, Zap } from 'lucide-react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
-import SEO from '../components/SEO.jsx'
 import { api } from '../lib/api.js'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { CATEGORIES } from '../data/categories.js'
 
 const FAQS = [
-  ['How does cryptocurrency escrow work on Skillrora?', 'When a client hires a freelancer or orders a gig, crypto (USDT, USDC, ETH, or BTC) is deposited into our testnet smart escrow contract. The funds remain locked until the client reviews and approves the delivered milestones.'],
-  ['Which cryptocurrencies and networks are supported?', 'Skillrora supports USDT, USDC, Ethereum (ETH), and Bitcoin (BTC) across Polygon (Amoy testnet), Ethereum (Sepolia testnet), Arbitrum (Sepolia), and Bitcoin testnet.'],
+  ['How does cryptocurrency escrow work on Skillrora?', 'Escrow interactions in this release are simulated by default and do not move funds. Real on-chain payments require a reviewed and deployed escrow contract, configured networks, and independent verification before production use.'],
+  ['Which cryptocurrencies and networks are supported?', 'The application lists USDT, USDC, ETH, and BTC with test-network labels. This release does not provide production-ready on-chain escrow or support Bitcoin transaction verification.'],
   ['Are there any USD or traditional bank fees?', 'No. Skillrora operates entirely without USD. There are no wire transfer delays, foreign exchange fees, or chargeback fraud risks.'],
   ['What happens if there is a disagreement on delivered work?', 'Either party can open a dispute from their Orders page. A platform administrator reviews submitted deliverables, evidence, and messages to fairly release or refund the escrow.'],
 ]
@@ -44,10 +43,6 @@ export default function Home() {
 
   return (
     <div className="page">
-      <SEO
-        title="Skillrora — Decentralized Crypto Freelance Marketplace"
-        description="Hire vetted Web3, AI, design, and software freelancers on Skillrora. Settle milestone payments in USDT, USDC, ETH, or BTC with smart contract escrow."
-      />
       <Header active="home" />
       <main>
         {/* Hero */}
@@ -61,7 +56,7 @@ export default function Home() {
                 <h1 style={{ fontSize: 'clamp(32px, 4.5vw, 50px)', lineHeight: 1.15, letterSpacing: '-0.03em', margin: '0 0 16px' }}>
                   {t('heroTitle')}
                 </h1>
-                <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--sk-muted)', margin: '0 0 28px', maxWidth: 540 }}>
+                <p style={{ fontSize: 16, lineHeight: 1.6, color: 'var(--sk-muted)', margin: '0 0 28px', maxWidth: 540 }}>
                   {t('heroSubtitle')}
                 </p>
 
@@ -149,22 +144,22 @@ export default function Home() {
                   key={c.id}
                   to={`/explore?cat=${encodeURIComponent(c.name)}`}
                   className="sk-card"
-                  style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 18, transition: 'transform 0.15s, border-color 0.15s' }}
+                  style={{ display: 'flex', alignItems: 'stretch', gap: 14, padding: 18, transition: 'transform 0.15s, border-color 0.15s' }}
                 >
                   <div style={{
                     width: 44, height: 44, borderRadius: 12, background: 'var(--sk-primary-soft)',
-                    color: 'var(--sk-primary)', display: 'grid', placeItems: 'center', flexShrink: 0
+                    color: 'var(--sk-primary)', display: 'grid', placeItems: 'center', flexShrink: 0, alignSelf: 'flex-start'
                   }}>
                     <Icon size={22} />
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                     <strong style={{ display: 'block', fontSize: 15, marginBottom: 4 }}>{t(c.transKey)}</strong>
-                    <span style={{ fontSize: 12, color: 'var(--sk-muted)', display: 'block', lineHeight: 1.4, marginBottom: 8 }}>
+                    <span style={{ fontSize: 12, color: 'var(--sk-muted)', display: 'block', lineHeight: 1.4, marginBottom: 8, flex: 1 }}>
                       {c.tagline}
                     </span>
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                       {c.subcategories.slice(0, 2).map((sub) => (
-                        <span key={sub} style={{ fontSize: 11, background: 'var(--sk-bg)', padding: '2px 6px', borderRadius: 6, color: 'var(--sk-ink-2)' }}>
+                        <span key={sub} style={{ fontSize: 12, background: 'var(--sk-bg)', padding: '2px 6px', borderRadius: 6, color: 'var(--sk-ink-2)' }}>
                           {sub}
                         </span>
                       ))}
@@ -196,7 +191,7 @@ export default function Home() {
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span className="sk-avatar" style={{ width: 28, height: 28, background: g.seller_tint, fontSize: 11 }}>{g.seller_initials}</span>
+                          <span className="sk-avatar" style={{ width: 28, height: 28, background: g.seller_tint, fontSize: 12 }}>{g.seller_initials}</span>
                           <span style={{ fontSize: 13, fontWeight: 700 }}>{g.seller_name}</span>
                         </div>
                         <span className={`sk-crypto-badge ${(g.currency || 'usdt').toLowerCase()}`}>
@@ -262,7 +257,7 @@ export default function Home() {
           </div>
           <div className="sk-grid-2">
             {(data?.recentProjects || []).map((p) => (
-              <Link key={p.id} to={`/projects/${p.id}`} className="sk-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Link key={p.id} to={`/projects/${p.id}`} className="sk-card" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '24px 24px 28px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                   <span className="sk-badge blue">{p.category}</span>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -274,9 +269,9 @@ export default function Home() {
                     </strong>
                   </div>
                 </div>
-                <h3 style={{ margin: 0, fontSize: 17 }}>{p.title}</h3>
+                <h3 style={{ margin: 0, fontSize: 16 }}>{p.title}</h3>
                 <p style={{ margin: 0, fontSize: 14, color: 'var(--sk-muted)', lineHeight: 1.5 }}>{p.description.slice(0, 130)}...</p>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--sk-muted)', paddingTop: 10, borderTop: '1px solid var(--sk-border)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--sk-muted)', marginTop: 'auto', paddingTop: 14, borderTop: '1px solid var(--sk-border)', gap: 8, flexWrap: 'wrap' }}>
                   <span>{t('postedBy')} {p.client_name}</span>
                   <span>{p.application_count} {t('proposals')} · {t('due')} {p.deadline}</span>
                 </div>
@@ -288,7 +283,7 @@ export default function Home() {
         {/* How It Works with Crypto Escrow */}
         <section style={{ background: '#ffffff', borderTop: '1px solid var(--sk-border)', borderBottom: '1px solid var(--sk-border)', padding: '56px 0' }}>
           <div className="sk-container">
-            <h2 style={{ textAlign: 'center', fontSize: 30, margin: '0 0 8px' }}>{t('howItWorksTitle')}</h2>
+            <h2 style={{ textAlign: 'center', fontSize: 28, margin: '0 0 8px' }}>{t('howItWorksTitle')}</h2>
             <p style={{ textAlign: 'center', color: 'var(--sk-muted)', margin: '0 0 36px' }}>{t('howItWorksSubtitle')}</p>
             <div className="sk-grid-4" style={{ marginBottom: 48 }}>
               {[
@@ -329,8 +324,8 @@ export default function Home() {
         <section className="sk-container" style={{ padding: '56px 20px' }}>
           <div className="sk-grid-2" style={{ gap: 36, alignItems: 'start' }}>
             <div className="sk-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <h2 style={{ margin: 0, fontSize: 22 }}>Verified Blockchain Testimonials</h2>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, minHeight: 36 }}>
+                <h2 style={{ margin: 0, fontSize: 24 }}>Verified Blockchain Testimonials</h2>
                 {reviews.length > 1 && (
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button type="button" className="sk-icon-btn" aria-label="Previous review" onClick={() => setRevOffset((o) => (o - 1 + reviews.length) % reviews.length)}><ChevronLeft size={16} /></button>
@@ -340,7 +335,7 @@ export default function Home() {
               </div>
               {shownReview ? (
                 <div>
-                  <div style={{ color: '#f59e0b', marginBottom: 10 }}>{'★'.repeat(shownReview.rating)}</div>
+                  <div style={{ color: 'var(--sk-warning)', marginBottom: 10 }}>{'★'.repeat(shownReview.rating)}</div>
                   <p style={{ fontSize: 16, lineHeight: 1.6, margin: '0 0 14px' }}>“{shownReview.comment}”</p>
                   <strong style={{ display: 'block', fontSize: 14 }}>{shownReview.reviewer_name}</strong>
                   <span style={{ fontSize: 13, color: 'var(--sk-muted)' }}>{shownReview.reviewer_location} · Paid via Crypto Escrow</span>
@@ -351,7 +346,9 @@ export default function Home() {
             </div>
 
             <div>
-              <h2 style={{ margin: '0 0 16px', fontSize: 24 }}>Frequently Asked Questions</h2>
+              <div style={{ display: 'flex', alignItems: 'center', marginBottom: 16, minHeight: 36 }}>
+                <h2 style={{ margin: 0, fontSize: 24 }}>Frequently Asked Questions</h2>
+              </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {FAQS.map(([q, a], idx) => (
                   <div key={q} className="sk-card" style={{ padding: 16 }}>
@@ -381,7 +378,7 @@ export default function Home() {
             </div>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <Link to="/signup?role=client" className="sk-btn sk-btn-primary">{t('postAJob')}</Link>
-              <Link to="/signup?role=freelancer" className="sk-btn sk-btn-outline" style={{ color: '#fff', borderColor: '#475569' }}>{t('createService')}</Link>
+              <Link to="/signup?role=freelancer" className="sk-btn sk-btn-inverse">{t('createService')}</Link>
             </div>
           </div>
         </section>

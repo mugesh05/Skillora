@@ -2,9 +2,15 @@ services:
   - type: web
     name: skillrora
     runtime: node
+    plan: starter
     rootDir: skillrora
-    buildCommand: npm install && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: skillrora-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: 22.12.0
@@ -12,3 +18,27 @@ services:
         value: production
       - key: JWT_SECRET
         generateValue: true
+      - key: ESCROW_MODE
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: SQLITE_PATH
+        value: /var/data/skillrora.db
+      - key: UPLOADS_PATH
+        value: /var/data/uploads
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: VITE_SUPPORT_WHATSAPP_NUMBER
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false

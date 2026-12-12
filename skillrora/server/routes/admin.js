@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { db } from '../db.js'
 import { requireAuth, requireRole, safeJson, sanitizeUser } from '../middleware/auth.js'
+import { escrowMode } from '../services/blockchainVerifier.js'
 
 const router = Router()
 
@@ -86,6 +87,9 @@ router.get('/disputes', (_req, res) => {
 })
 
 router.put('/disputes/:id/resolve', (req, res) => {
+  if (escrowMode() === 'onchain') {
+    return res.status(501).json({ error: 'On-chain dispute settlement is not implemented. No escrow or payment state was changed.' })
+  }
   const { resolution, admin_notes = '' } = req.body || {}
   if (!['release_to_freelancer', 'refund_to_client'].includes(resolution)) {
     return res.status(400).json({ error: 'Valid resolution action is required.' })
@@ -111,9 +115,7 @@ router.put('/disputes/:id/resolve', (req, res) => {
   db.prepare('UPDATE orders SET status = ?, escrow_status = ? WHERE id = ?').run(newOrder, newEscrow, order.id)
   db.prepare('UPDATE payments SET status = ? WHERE order_id = ?').run(newPayStatus, order.id)
 
-  const bodyMsg = resolution === 'release_to_freelancer'
-    ? `Dispute on order #${order.order_code} was resolved. Funds of ${order.amount} ${order.currency} were released to the freelancer.`
-    : `Dispute on order #${order.order_code} was resolved. Funds of ${order.amount} ${order.currency} were refunded to the client.`
+  const bodyMsg = `Dispute on order #${order.order_code} was recorded in simulated mode. No funds were transferred or refunded.`
 
   db.prepare('INSERT INTO notifications (user_id, type, title, body, link) VALUES (?, ?, ?, ?, ?)').run(order.client_id, 'escrow', 'Dispute Resolved', bodyMsg, '/orders')
   db.prepare('INSERT INTO notifications (user_id, type, title, body, link) VALUES (?, ?, ?, ?, ?)').run(order.freelancer_id, 'escrow', 'Dispute Resolved', bodyMsg, '/orders')

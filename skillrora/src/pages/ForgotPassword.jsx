@@ -51,9 +51,9 @@ export default function ForgotPassword() {
       <Header />
       <main className="sk-container" style={{ maxWidth: 520, paddingTop: 40 }}>
         <div className="sk-card">
-          <h1 style={{ margin: '0 0 6px', fontSize: 26 }}>{token ? 'Set a new password' : 'Reset your password'}</h1>
+          <h1 style={{ margin: '0 0 6px', fontSize: 28 }}>{token ? 'Set a new password' : 'Reset your password'}</h1>
           <p style={{ color: 'var(--sk-muted)', fontSize: 14, margin: '0 0 20px' }}>
-            {token ? 'Enter your reset token and choose a new password.' : 'Enter your account email and we will generate a password reset token.'}
+            {token ? 'Enter your reset token and choose a new password.' : 'Enter your account email. If email is configured, we will send a reset link.'}
           </p>
 
           {status.text && <div className={`sk-alert ${status.type}`}>{status.text}</div>}

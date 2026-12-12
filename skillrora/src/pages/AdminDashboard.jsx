@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, CheckCircle, ExternalLink, Flag, History, RefreshCw, Shield, Star, Users, Wallet } from 'lucide-react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
-import SEO from '../components/SEO.jsx'
 import { api } from '../lib/api.js'
 import { useLanguage } from '../context/LanguageContext.jsx'
 
@@ -101,7 +100,6 @@ export default function AdminDashboard() {
 
   return (
     <div className="page">
-      <SEO title="Admin Console | Skillrora" noIndex />
       <Header active="admin" />
       <main className="sk-container">
         {/* Header */}
@@ -111,7 +109,7 @@ export default function AdminDashboard() {
               <span className="sk-badge red" style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca' }}>
                 <Shield size={13} /> {t('adminPanel')}
               </span>
-              <span className="sk-badge blue">TESTNET ARBITRATION</span>
+              <span className="sk-badge blue">SIMULATED SETTLEMENT IS NOT A TRANSFER</span>
             </div>
             <h1 style={{ margin: 0, fontSize: 28 }}>Platform Governance &amp; Escrow Mediation</h1>
           </div>
@@ -127,19 +125,19 @@ export default function AdminDashboard() {
           <div className="sk-grid-4" style={{ marginBottom: 28 }}>
             <div className="sk-card">
               <span style={{ fontSize: 13, color: 'var(--sk-muted)' }}>Registered Users</span>
-              <strong style={{ display: 'block', fontSize: 26, marginTop: 4 }}>{stats.totalUsers}</strong>
+              <strong style={{ display: 'block', fontSize: 28, marginTop: 4 }}>{stats.totalUsers}</strong>
               <span style={{ fontSize: 12, color: 'var(--sk-muted)' }}>{stats.totalFreelancers} Freelancers · {stats.totalClients} Clients</span>
             </div>
             <div className="sk-card">
               <span style={{ fontSize: 13, color: 'var(--sk-muted)' }}>Active Disputes</span>
-              <strong style={{ display: 'block', fontSize: 26, marginTop: 4, color: stats.activeDisputes > 0 ? '#dc2626' : 'var(--sk-ink)' }}>
+              <strong style={{ display: 'block', fontSize: 28, marginTop: 4, color: stats.activeDisputes > 0 ? '#dc2626' : 'var(--sk-ink)' }}>
                 {stats.activeDisputes}
               </strong>
               <span style={{ fontSize: 12, color: 'var(--sk-muted)' }}>Requires admin arbitration</span>
             </div>
             <div className="sk-card">
               <span style={{ fontSize: 13, color: 'var(--sk-muted)' }}>Escrow Orders</span>
-              <strong style={{ display: 'block', fontSize: 26, marginTop: 4 }}>{stats.inEscrowOrders} active</strong>
+              <strong style={{ display: 'block', fontSize: 28, marginTop: 4 }}>{stats.inEscrowOrders} active</strong>
               <span style={{ fontSize: 12, color: 'var(--sk-muted)' }}>{stats.totalOrders} total platform orders</span>
             </div>
             <div className="sk-card">
@@ -206,7 +204,7 @@ export default function AdminDashboard() {
               <div className="sk-empty" style={{ padding: '32px 0' }}>
                 <CheckCircle size={36} color="var(--sk-success)" style={{ marginBottom: 8 }} />
                 <h3>No active disputes</h3>
-                <p>All escrow contracts are operating smoothly with zero client-freelancer conflicts.</p>
+                <p>No disputes are currently listed. Do not treat simulated escrow statuses as evidence of on-chain funds or settlement.</p>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -435,7 +433,7 @@ export default function AdminDashboard() {
                   const status = r.status || 'approved'
                   const logs = auditLogs[r.id]
                   return (
-                    <div key={r.id} style={{ border: '1px solid var(--sk-border)', borderRadius: 10, padding: 16, background: 'var(--sk-bg)' }}>
+                    <div key={r.id} style={{ border: '1px solid var(--sk-border)', borderRadius: 8, padding: 16, background: 'var(--sk-bg)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 8 }}>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

@@ -14,13 +14,13 @@ export default function Footer() {
             <span className="sk-brand-mark">S</span>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               <span style={{ color: '#fff' }}>Skillrora</span>
-              <span style={{ fontSize: 10, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700 }}>
+              <span style={{ fontSize: 12, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700 }}>
                 {t('brandTag')}
               </span>
             </div>
           </Link>
           <p style={{ marginTop: 12, lineHeight: 1.6 }}>
-            {t('heroSubtitle')}
+            Connect with clients and freelancers worldwide. Payment and escrow tools require independent verification; simulated actions move no funds.
           </p>
 
           <div style={{ marginTop: 16, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -35,7 +35,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <h4>{t('popularCategoriesTitle')}</h4>
+          <h3>{t('popularCategoriesTitle')}</h3>
           {CATEGORIES.slice(0, 6).map((c) => (
             <Link key={c.id} to={`/explore?cat=${encodeURIComponent(c.name)}`}>
               {t(c.transKey)}
@@ -45,7 +45,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <h4>For Clients</h4>
+          <h3>For Clients</h3>
           <Link to="/projects">{t('browseProjects')}</Link>
           <Link to="/talent">{t('findTalent')}</Link>
           <Link to="/client-dashboard">{t('dashboard')}</Link>
@@ -54,7 +54,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <h4>For Freelancers</h4>
+          <h3>For Freelancers</h3>
           <Link to="/signup?role=freelancer">{t('startFreelancingBtn')}</Link>
           <Link to="/create-gig">{t('createService')}</Link>
           <Link to="/dashboard">{t('dashboard')}</Link>
@@ -63,11 +63,13 @@ export default function Footer() {
         </div>
 
         <div>
-          <h4>Governance &amp; Trust</h4>
-          <Link to="/orders">Smart Escrow</Link>
-          <Link to="/payments">Transaction Proofs</Link>
+          <h3>Governance &amp; Trust</h3>
+          <Link to="/orders">Orders</Link>
+          <Link to="/payments">{t('payments')}</Link>
           <Link to="/messages">{t('messages')}</Link>
-          <Link to="/admin" style={{ color: '#f87171' }}>{t('adminPanel')}</Link>
+          <Link to="/help">Help Center</Link>
+          <Link to="/support">Contact Support</Link>
+          <Link to="/admin">{t('adminPanel')}</Link>
           <Link to="/login">{t('login')}</Link>
           <Link to="/signup">{t('signup')}</Link>
         </div>
@@ -76,12 +78,11 @@ export default function Footer() {
       <div className="sk-footer-bottom">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Shield size={16} color="#22c55e" />
-          <span>© {new Date().getFullYear()} Skillrora. Non-Custodial Smart Contract Escrow Marketplace.</span>
+          <span>© {new Date().getFullYear()} Skillrora · V1.0 release candidate.</span>
         </div>
         <div style={{ display: 'flex', gap: 16 }}>
-          <span>No USD Platform Fees</span>
-          <span>Zero Chargeback Risk</span>
-          <span>100% On-Chain Milestone Settlement</span>
+          <span>In-app support</span>
+          <span>Client-freelancer messaging</span>
         </div>
       </div>
     </footer>

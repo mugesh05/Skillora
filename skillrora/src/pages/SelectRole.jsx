@@ -40,7 +40,7 @@ export default function SelectRole() {
           <span className="sk-badge blue" style={{ marginBottom: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <ShieldCheck size={14} /> ONE ACCOUNT · BOTH MODES
           </span>
-          <h1 style={{ fontSize: 34, lineHeight: 1.2, margin: '0 0 12px' }}>
+          <h1 style={{ fontSize: 32, lineHeight: 1.2, margin: '0 0 12px' }}>
             Welcome to Skillrora! What would you like to do?
           </h1>
           <p style={{ color: 'var(--sk-muted)', fontSize: 16, lineHeight: 1.6, margin: 0 }}>
@@ -70,9 +70,9 @@ export default function SelectRole() {
               }}>
                 <Briefcase size={26} />
               </div>
-              <h2 style={{ margin: '0 0 8px', fontSize: 22 }}>Become a Buyer</h2>
+              <h2 style={{ margin: '0 0 8px', fontSize: 24 }}>Become a Buyer</h2>
               <p style={{ color: 'var(--sk-muted)', fontSize: 14, margin: '0 0 20px', lineHeight: 1.5 }}>
-                Find vetted talent and manage projects with smart crypto escrow protection.
+                Find talent and manage projects. Payment and escrow tools require independent verification; simulated actions move no funds.
               </p>
 
               <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 26px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -120,7 +120,7 @@ export default function SelectRole() {
               }}>
                 <Rocket size={26} />
               </div>
-              <h2 style={{ margin: '0 0 8px', fontSize: 22 }}>Become a Seller</h2>
+              <h2 style={{ margin: '0 0 8px', fontSize: 24 }}>Become a Seller</h2>
               <p style={{ color: 'var(--sk-muted)', fontSize: 14, margin: '0 0 20px', lineHeight: 1.5 }}>
                 Showcase your expertise, publish services, and get paid securely on-chain.
               </p>

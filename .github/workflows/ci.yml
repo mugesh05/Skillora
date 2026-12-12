@@ -1,50 +1,46 @@
-name: Skillora CI
+name: CI
 
 on:
   push:
-    branches: [main, 'fix/**', 'feature/**']
+    branches: [main, release/v1.0]
   pull_request:
-    branches: [main]
+    branches: [main, release/v1.0]
+
+permissions:
+  contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     defaults:
       run:
         working-directory: skillrora
-
     steps:
-      - name: Checkout repository (SHA-1 and SHA-256 compatible)
-        working-directory: ${{ github.workspace }}
-        run: |
-          git clone --no-checkout --depth=1 "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
-          git fetch --depth=1 origin "${{ github.ref }}" || git fetch --depth=1 origin "${{ github.sha }}"
-          git checkout FETCH_HEAD
-          git remote set-url origin "https://github.com/${{ github.repository }}.git"
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: 'npm'
+          node-version: 22.12.0
+          cache: npm
           cache-dependency-path: skillrora/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Backend syntax check
-        run: |
-          find server -name '*.js' -print0 | xargs -0 -n1 node --check
-
-      - name: Run automated security & R2 tests
+      - run: npm ci --include=dev
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Run API and socket end-to-end tests
         env:
           NODE_ENV: test
-        run: npm test
-
-      - name: Production frontend build
-        run: npm run build
-
-      - name: Dependency vulnerability audit (report only)
-        run: npm audit --audit-level=high || true
+          JWT_SECRET: ci-only-session-secret
+          PORT: 5000
+          SQLITE_PATH: /tmp/skillrora-ci.db
+        run: |
+          set -eu
+          node server/index.js > /tmp/skillrora-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5000/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:5000/api/health
+          npm run test:e2e

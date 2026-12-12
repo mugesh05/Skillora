@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Coins, Heart, Search } from 'lucide-react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
-import SEO from '../components/SEO.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { api } from '../lib/api.js'
@@ -79,17 +78,13 @@ export default function Explore() {
 
   return (
     <div className="page">
-      <SEO
-        title="Explore Crypto Freelance Services | Skillrora"
-        description="Browse fixed-price Web3, design, development, and AI services settled with on-chain escrow on Skillrora."
-      />
       <Header active="explore" />
       <main className="sk-container">
         <div style={{ marginBottom: 24 }}>
           <span className="sk-badge blue" style={{ marginBottom: 8 }}>CRYPTO SERVICE CATALOG</span>
           <h1 style={{ margin: '0 0 8px', fontSize: 32 }}>Explore 15 Categories of Crypto Services</h1>
           <p style={{ margin: '0 0 18px', color: 'var(--sk-muted)' }}>
-            Order fixed-price deliverables with milestone escrow protection in USDT, USDC, ETH, or BTC.
+            Explore fixed-price services. Payment and escrow status may be simulated; verify any transaction independently.
           </p>
 
           <form
@@ -223,7 +218,7 @@ export default function Explore() {
                     <div style={{ padding: 16, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                          <span className="sk-avatar" style={{ width: 28, height: 28, background: g.seller_tint, fontSize: 11 }}>{g.seller_initials}</span>
+                          <span className="sk-avatar" style={{ width: 28, height: 28, background: g.seller_tint, fontSize: 12 }}>{g.seller_initials}</span>
                           <span style={{ fontSize: 13, fontWeight: 700 }}>{g.seller_name}</span>
                         </div>
                         <h3 style={{ fontSize: 15, lineHeight: 1.4, margin: '0 0 10px' }}>{g.title}</h3>

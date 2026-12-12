@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const dbPath = process.env.SQLITE_PATH || path.join(__dirname, 'skillrora.db')
-export const uploadsDir = path.join(__dirname, 'uploads')
+export const uploadsDir = process.env.UPLOADS_PATH || path.join(__dirname, 'uploads')
 
 fs.mkdirSync(path.dirname(dbPath), { recursive: true })
 fs.mkdirSync(uploadsDir, { recursive: true })
@@ -14,18 +14,12 @@ fs.mkdirSync(uploadsDir, { recursive: true })
 export const db = new DatabaseSync(dbPath)
 db.exec('PRAGMA journal_mode = WAL;')
 db.exec('PRAGMA foreign_keys = ON;')
-
-export function runTransaction(fn) {
-  db.exec('BEGIN IMMEDIATE;')
-  try {
-    const result = fn()
-    db.exec('COMMIT;')
-    return result
-  } catch (err) {
-    try { db.exec('ROLLBACK;') } catch {}
-    throw err
-  }
-}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS revoked_tokens (
+    token_hash TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL
+  )
+`)
 
 export const SUPPORTED_CRYPTOS = ['USDT', 'USDC', 'ETH', 'BTC']
 export const SUPPORTED_NETWORKS = ['Polygon', 'Ethereum', 'Arbitrum', 'Bitcoin']
@@ -36,6 +30,50 @@ export const BLOCK_EXPLORERS = {
   Arbitrum: 'https://sepolia.arbiscan.io/tx/',
   Bitcoin: 'https://mempool.space/testnet/tx/',
 }
+
+
+/** node:sqlite has no db.transaction(); this is a small equivalent. */
+export function withTransaction(fn) {
+  db.exec('BEGIN')
+  try {
+    const result = fn()
+    db.exec('COMMIT')
+    return result
+  } catch (e) {
+    try { db.exec('ROLLBACK') } catch { /* ignore */ }
+    throw e
+  }
+}
+
+/** Apply every server/migrations/*.sql file, statement by statement, idempotently. */
+export function runMigrations() {
+  const dir = path.join(__dirname, 'migrations')
+  if (!fs.existsSync(dir)) return
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(dir, file), 'utf8')
+    const statements = sql
+      .split('\n').filter((l) => !l.trim().startsWith('--')).join('\n')
+      .split(';').map((x) => x.trim()).filter(Boolean)
+    for (const stmt of statements) {
+      try {
+        db.exec(stmt)
+      } catch (e) {
+        const msg = String(e.message).toLowerCase()
+        if (msg.includes('duplicate column') || msg.includes('already exists')) continue
+        throw new Error(`Migration ${file} failed on statement "${stmt.slice(0, 80)}": ${e.message}`, { cause: e })
+      }
+    }
+  }
+}
+
+function seedPassword(kind, envName, devDefault) {
+  if (process.env[envName]) return process.env[envName]
+  if (process.env.NODE_ENV !== 'production') return devDefault
+  throw new Error(`${envName} must be configured before production can seed the ${kind} account`)
+}
+const adminSeedPassword = () => seedPassword('admin', 'ADMIN_PASSWORD', 'SkillroraAdmin123!')
+const demoSeedPassword = () => seedPassword('demo', 'DEMO_PASSWORD', 'Skillrora123!')
 
 export function initDatabase() {
   db.exec(`
@@ -72,7 +110,6 @@ export function initDatabase() {
       reset_token TEXT,
       reset_expires INTEGER,
       mode_selected INTEGER DEFAULT 1,
-      must_change_password INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
 
@@ -158,8 +195,6 @@ export function initDatabase() {
       due_date TEXT NOT NULL,
       deliverables_note TEXT DEFAULT '',
       cover_image TEXT DEFAULT '',
-      escrow_confirmations INTEGER DEFAULT 0,
-      escrow_verified_at TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS settings (
@@ -282,121 +317,6 @@ export function initDatabase() {
       note TEXT DEFAULT '',
       created_at TEXT DEFAULT (datetime('now'))
     );
-
-    CREATE TABLE IF NOT EXISTS offers (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      gig_id INTEGER NOT NULL REFERENCES gigs(id) ON DELETE CASCADE,
-      buyer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      message TEXT DEFAULT '',
-      price INTEGER NOT NULL,
-      currency TEXT DEFAULT 'USDT',
-      crypto_network TEXT DEFAULT 'Polygon',
-      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'accepted', 'rejected', 'withdrawn')),
-      created_at TEXT DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS milestones (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-      title TEXT NOT NULL,
-      description TEXT DEFAULT '',
-      amount INTEGER NOT NULL,
-      currency TEXT DEFAULT 'USDT',
-      crypto_network TEXT DEFAULT 'Polygon',
-      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'deposited', 'released', 'refunded')),
-      escrow_tx_hash TEXT DEFAULT '',
-      escrow_confirmations INTEGER DEFAULT 0,
-      escrow_verified_at TEXT,
-      created_at TEXT DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS gig_extras (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      gig_id INTEGER NOT NULL REFERENCES gigs(id) ON DELETE CASCADE,
-      title TEXT NOT NULL,
-      description TEXT DEFAULT '',
-      price INTEGER NOT NULL,
-      currency TEXT DEFAULT 'USDT',
-      crypto_network TEXT DEFAULT 'Polygon',
-      created_at TEXT DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS tickets (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      subject TEXT NOT NULL,
-      description TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'in_progress', 'resolved', 'closed')),
-      admin_reply TEXT DEFAULT '',
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS saved_recommendations (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      type TEXT NOT NULL CHECK(type IN ('freelancer','gig','project')),
-      target_id INTEGER NOT NULL,
-      created_at TEXT DEFAULT (datetime('now'))
-    );
-    CREATE INDEX IF NOT EXISTS idx_saved_user_type ON saved_recommendations(user_id, type);
-
-    CREATE TABLE IF NOT EXISTS dismissed_recommendations (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      type TEXT NOT NULL CHECK(type IN ('freelancer','gig','project')),
-      target_id INTEGER NOT NULL,
-      created_at TEXT DEFAULT (datetime('now'))
-    );
-    CREATE INDEX IF NOT EXISTS idx_dismissed_user_type ON dismissed_recommendations(user_id, type);
-
-    CREATE TABLE IF NOT EXISTS migrations (
-      name TEXT PRIMARY KEY,
-      applied_at TEXT DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS file_metadata (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      category TEXT NOT NULL CHECK(category IN ('profile-photos', 'portfolio', 'project-files', 'chat-attachments', 'temporary-uploads')),
-      object_key TEXT NOT NULL UNIQUE,
-      original_filename TEXT NOT NULL,
-      declared_content_type TEXT DEFAULT '',
-      detected_content_type TEXT DEFAULT '',
-      file_size INTEGER NOT NULL DEFAULT 0,
-      checksum TEXT DEFAULT '',
-      visibility TEXT NOT NULL DEFAULT 'private' CHECK(visibility IN ('private', 'public')),
-      project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
-      order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
-      conversation_id INTEGER REFERENCES conversations(id) ON DELETE SET NULL,
-      upload_status TEXT NOT NULL DEFAULT 'pending' CHECK(upload_status IN ('pending', 'verified', 'rejected', 'deleted')),
-      expires_at TEXT,
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now'))
-    );
-    CREATE INDEX IF NOT EXISTS idx_files_owner ON file_metadata(owner_user_id, category, upload_status);
-    CREATE INDEX IF NOT EXISTS idx_files_project ON file_metadata(project_id);
-    CREATE INDEX IF NOT EXISTS idx_files_conversation ON file_metadata(conversation_id);
-    CREATE INDEX IF NOT EXISTS idx_files_expires ON file_metadata(upload_status, expires_at);
-
-    CREATE TABLE IF NOT EXISTS storage_quotas (
-      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      used_bytes INTEGER NOT NULL DEFAULT 0,
-      reserved_bytes INTEGER NOT NULL DEFAULT 0,
-      quota_limit_bytes INTEGER NOT NULL DEFAULT 104857600,
-      updated_at TEXT DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS file_audit_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      file_id INTEGER REFERENCES file_metadata(id) ON DELETE SET NULL,
-      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      action TEXT NOT NULL,
-      details TEXT DEFAULT '',
-      created_at TEXT DEFAULT (datetime('now'))
-    );
-    CREATE INDEX IF NOT EXISTS idx_file_audit_file ON file_audit_logs(file_id);
   `)
 
   // Run dynamic column additions for existing installations
@@ -433,75 +353,83 @@ export function initDatabase() {
     "ALTER TABLE reviews ADD COLUMN sub_ratings_json TEXT DEFAULT '{}';",
     "ALTER TABLE orders ADD COLUMN revision_count INTEGER DEFAULT 0;",
     "ALTER TABLE orders ADD COLUMN submitted_at TEXT DEFAULT NULL;",
-    "ALTER TABLE orders ADD COLUMN escrow_confirmations INTEGER DEFAULT 0;",
-    "ALTER TABLE orders ADD COLUMN escrow_verified_at TEXT;",
     "ALTER TABLE users ADD COLUMN mode_selected INTEGER DEFAULT 1;",
-    "ALTER TABLE users ADD COLUMN verification_token TEXT DEFAULT NULL;",
-    "ALTER TABLE users ADD COLUMN verification_expires INTEGER DEFAULT NULL;",
-    "ALTER TABLE favorites ADD COLUMN target_type TEXT DEFAULT 'gig';",
-    "ALTER TABLE favorites ADD COLUMN target_id INTEGER;",
-    "ALTER TABLE users ADD COLUMN must_change_password INTEGER DEFAULT 0;",
   ]
 
   for (const mig of safeMigrations) {
-    // Check column existence before ALTER TABLE so genuine SQL errors are never swallowed
-    const match = mig.match(/^ALTER TABLE\s+(\w+)\s+ADD COLUMN\s+(\w+)/i)
-    if (match) {
-      const [, table, col] = match
-      const existingCols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
-      if (!existingCols.includes(col)) {
-        db.exec(mig)
-      }
+    try {
+      db.exec(mig)
+    } catch (e) {
+      const msg = String(e.message).toLowerCase()
+      if (!msg.includes('duplicate column') && !msg.includes('already exists')) throw e
     }
+    // Recommendation tables – ensure they exist on startup
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS saved_recommendations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        type TEXT NOT NULL CHECK(type IN ('freelancer','gig','project')),
+        target_id INTEGER NOT NULL,
+        created_at TEXT DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_saved_user_type ON saved_recommendations(user_id, type);
+      CREATE TABLE IF NOT EXISTS dismissed_recommendations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        type TEXT NOT NULL CHECK(type IN ('freelancer','gig','project')),
+        target_id INTEGER NOT NULL,
+        created_at TEXT DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_dismissed_user_type ON dismissed_recommendations(user_id, type);
+    `);
   }
 
-  // Ensure partial unique index on non-empty escrow_tx_hash (drop unrestricted index if present)
-  try {
-    const idxSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_orders_escrow_tx_hash'").get()?.sql || ''
-    if (idxSql && !idxSql.toLowerCase().includes('where')) {
-      db.exec('DROP INDEX IF EXISTS idx_orders_escrow_tx_hash')
-    }
-    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_escrow_tx_hash ON orders (escrow_tx_hash) WHERE escrow_tx_hash IS NOT NULL AND escrow_tx_hash != ''")
-  } catch (e) {
-    console.error('Escrow index migration error:', e)
-  }
+  runMigrations()
 
   const countRow = db.prepare('SELECT COUNT(*) as cnt FROM users').get()
-  if (countRow.cnt === 0 && process.env.SEED_DEMO_DATA === 'true') {
-    seedDatabase()
+  if (countRow.cnt === 0) {
+    if (process.env.NODE_ENV === 'production') ensureAdminUser()
+    else seedDatabase()
+  } else {
+    // Ensure admin user exists
+    ensureAdminUser()
   }
-  ensureAdminUser()
 }
 
 function ensureAdminUser() {
-  const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin'").get()
-  if (existingAdmin) return
-
-  const adminEmail = (process.env.ADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase()
-  const adminPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD || ''
-  if (!adminEmail || adminPassword.length < 12) {
-    // Do not create a default admin with a hardcoded password
-    return
+  const admin = db.prepare("SELECT id FROM users WHERE email = 'admin@skillrora.com'").get()
+  if (!admin) {
+    const hash = bcrypt.hashSync(adminSeedPassword(), 10)
+    db.prepare(`
+      INSERT INTO users (name, email, password_hash, role, initials, tint, title, bio, wallet_address, wallet_network)
+      VALUES (?, ?, ?, 'admin', 'AD', '#0f172a', 'Skillrora Global Administrator', 'Platform escrow mediator and system administrator.', '0x71C...a891', 'Polygon')
+    `).run('Skillrora Admin', 'admin@skillrora.com', hash)
   }
-
-  const hash = bcrypt.hashSync(adminPassword, 12)
-  db.prepare(`
-    INSERT INTO users (name, email, password_hash, role, initials, tint, title, bio, wallet_network, must_change_password, email_verified)
-    VALUES (?, ?, ?, 'admin', 'AD', '#0f172a', 'Skillrora Global Administrator', 'Platform escrow mediator and system administrator.', 'Polygon', 1, 1)
-  `).run('Skillrora Admin', adminEmail, hash)
 }
 
 const unsplash = (id, w = 800) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=85`
 
 export function seedDatabase() {
-  const hash = bcrypt.hashSync('Skillrora123!', 10)
+  const hash = bcrypt.hashSync(demoSeedPassword(), 10)
+  const adminHash = bcrypt.hashSync(adminSeedPassword(), 10)
 
   const insertUser = db.prepare(`
     INSERT INTO users (name, email, password_hash, role, initials, tint, title, tagline, bio, location, hourly_rate, hourly_currency, wallet_address, wallet_network, experience_level, availability, skills_json, education, experience_json, portfolio_json, languages_json, rating, review_count)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
-  // 1. Freelancers (Crypto & Tech Leaders) — Admin is bootstrapped exclusively via env/one-time setup
+  // 1. Admin
+  insertUser.run(
+    'Skillrora Admin', 'admin@skillrora.com', adminHash, 'admin', 'AD', '#0f172a',
+    'Platform Administrator & Escrow Mediator', 'Global escrow supervisor and dispute arbitrator.',
+    'Official Skillrora platform administrator. Moderates escrow transactions, resolves disputes, and oversees platform security.',
+    'Global / Decentralized', 0, 'USDT', '0x17c95a0248e351829e1db87265a6e87f82b49b21', 'Polygon', 'expert', 'available',
+    JSON.stringify(['Arbitration', 'Escrow Management', 'Smart Contract Auditing']),
+    'M.S. Cybersecurity, Stanford University', JSON.stringify([]), JSON.stringify([]),
+    JSON.stringify([{ language: 'English', level: 'Native' }]), 5.0, 0
+  )
+
+  // 2. Freelancers (Crypto & Tech Leaders)
   const alex = insertUser.run(
     'Alex Morgan', 'alex@skillrora.com', hash, 'freelancer', 'AM', '#e6d5c8',
     'Web3 UI/UX & Brand Designer', 'Designing intuitive DeFi & crypto interfaces.',
