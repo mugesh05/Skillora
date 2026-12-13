@@ -21,7 +21,7 @@ The application now fails closed for escrow and refuses production startup unles
 | Render persistence | **NOT TESTED** | Blueprint declares a paid persistent disk and explicit SQLite/upload paths. No Render deployment or controlled restart was performed; disk durability must be verified by the owner. |
 | SMTP | **NOT TESTED** | Production startup validates SMTP configuration. No real verification, password-reset, support-confirmation, or admin-reply email was sent. |
 | Production configuration | **PASS** | Unit tests verify required settings, secret strength, HTTPS origins, SMTP port, separate backup bucket, and mandatory `ESCROW_MODE=disabled`. Actual Render values are **NOT TESTED**. |
-| CI on this change | **PASS** | GitHub Actions run [#7](https://github.com/mugesh05/Skillora/actions/runs/49073732155) completed successfully for commit `aa494568e0f42e0a044fe23392e1e32de522dae6967cc29294779450fd42da4a` on `release/v1.0`. Workflow: [ci.yml](../../.github/workflows/ci.yml). |
+| CI on readiness implementation | **PASS** | GitHub Actions run [#7](https://github.com/mugesh05/Skillora/actions/runs/49073732155) completed successfully for implementation commit `aa494568e0f42e0a044fe23392e1e32de522dae6967cc29294779450fd42da4a` on `release/v1.0`. Workflow: [ci.yml](../../.github/workflows/ci.yml). |
 | Dependency audit | **PASS** | `npm audit --audit-level=high`: zero vulnerabilities after a clean `npm ci --include=dev`. |
 | Secret scan | **PASS** | Pattern-based scan passed against 123 tracked files; `.env` is ignored and not tracked. Git history was not scanned, so historical exposure review is **NOT TESTED**. |
 | Responsive UI | **PASS (representative)** | Browser checked 10 routes at 8 requested viewports (80 route/viewport visits), found no document horizontal overflow, verified mobile footer/explore stacking, and confirmed the mobile menu opens. Protected routes redirect to login; authenticated dashboards and every interaction were not exhaustively tested. |
@@ -68,7 +68,7 @@ The contracts were not independently reviewed. A passing test suite is not proof
 | `npm --prefix skillrora audit --audit-level=high` | **PASS** — zero vulnerabilities. |
 | `npm --prefix skillrora run build` | **PASS** — production build; non-blocking chunk-size warning remains. |
 | Browser viewport run | **PASS (representative)** — 80 route/viewport visits at 360×800, 390×844, 430×932, 768×1024, 1024×768, 1366×768, 1440×900, and 1920×1080; no document overflow. |
-| GitHub Actions on final pushed commit | **PASS** — [CI run #7](https://github.com/mugesh05/Skillora/actions/runs/49073732155) succeeded for the exact pushed commit `aa494568e0f42e0a044fe23392e1e32de522dae6967cc29294779450fd42da4a`. |
+| GitHub Actions on readiness implementation | **PASS** — [CI run #7](https://github.com/mugesh05/Skillora/actions/runs/49073732155) succeeded for the implementation commit `aa494568e0f42e0a044fe23392e1e32de522dae6967cc29294779450fd42da4a`. |
 | Live SMTP, R2, Render disk, and restore | **NOT TESTED** — requires owner-managed external configuration and access. |
 | Smart-contract tests and independent audit | **BLOCKED** — no contract test harness or independent audit exists. |
 
