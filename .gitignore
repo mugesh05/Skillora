@@ -7,6 +7,9 @@ dist
 *.db.bak
 *.bak
 *.bak-*
+*.sqlite
+*.sqlite-*
+**/database-backups/
 skillrora/server/uploads/*
 !skillrora/server/uploads/.gitkeep
 .env

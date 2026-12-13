@@ -204,7 +204,7 @@ export default function AdminDashboard() {
               <div className="sk-empty" style={{ padding: '32px 0' }}>
                 <CheckCircle size={36} color="var(--sk-success)" style={{ marginBottom: 8 }} />
                 <h3>No active disputes</h3>
-                <p>No disputes are currently listed. Do not treat simulated escrow statuses as evidence of on-chain funds or settlement.</p>
+                <p>No disputes are currently listed. Dispute settlement is disabled; app statuses are not evidence of transferred or refunded funds.</p>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

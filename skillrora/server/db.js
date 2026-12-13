@@ -3,22 +3,17 @@ import bcrypt from 'bcryptjs'
 import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { validateProductionConfig } from './config.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-if (process.env.NODE_ENV === 'production') {
-  const missing = ['APP_URL', 'CORS_ORIGIN', 'SQLITE_PATH', 'UPLOADS_PATH', 'JWT_SECRET', 'ADMIN_PASSWORD']
-    .filter((name) => !process.env[name]?.trim())
-  if (missing.length) {
-    throw new Error(`Missing required production configuration: ${missing.join(', ')}`)
-  }
-}
-const dbPath = process.env.SQLITE_PATH || path.join(__dirname, 'skillrora.db')
+validateProductionConfig()
+export const databasePath = path.resolve(process.env.SQLITE_PATH || path.join(__dirname, 'skillrora.db'))
 export const uploadsDir = process.env.UPLOADS_PATH || path.join(__dirname, 'uploads')
 
-fs.mkdirSync(path.dirname(dbPath), { recursive: true })
+fs.mkdirSync(path.dirname(databasePath), { recursive: true })
 fs.mkdirSync(uploadsDir, { recursive: true })
 
-export const db = new DatabaseSync(dbPath)
+export const db = new DatabaseSync(databasePath)
 db.exec('PRAGMA journal_mode = WAL;')
 db.exec('PRAGMA foreign_keys = ON;')
 db.exec(`
@@ -54,24 +49,40 @@ export function withTransaction(fn) {
 
 export const runTransaction = withTransaction
 
-/** Apply every server/migrations/*.sql file, statement by statement, idempotently. */
+/** Apply pending migration files atomically and record each successful version. */
 export function runMigrations() {
   const dir = path.join(__dirname, 'migrations')
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      filename TEXT PRIMARY KEY,
+      applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `)
   if (!fs.existsSync(dir)) return
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
   for (const file of files) {
+    if (db.prepare('SELECT filename FROM schema_migrations WHERE filename = ?').get(file)) continue
     const sql = fs.readFileSync(path.join(dir, file), 'utf8')
     const statements = sql
       .split('\n').filter((l) => !l.trim().startsWith('--')).join('\n')
       .split(';').map((x) => x.trim()).filter(Boolean)
-    for (const stmt of statements) {
-      try {
-        db.exec(stmt)
-      } catch (e) {
-        const msg = String(e.message).toLowerCase()
-        if (msg.includes('duplicate column') || msg.includes('already exists')) continue
-        throw new Error(`Migration ${file} failed on statement "${stmt.slice(0, 80)}": ${e.message}`, { cause: e })
+
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      for (const stmt of statements) {
+        try {
+          db.exec(stmt)
+        } catch (e) {
+          const msg = String(e.message).toLowerCase()
+          if (msg.includes('duplicate column') || msg.includes('already exists')) continue
+          throw e
+        }
       }
+      db.prepare('INSERT INTO schema_migrations (filename) VALUES (?)').run(file)
+      db.exec('COMMIT')
+    } catch (e) {
+      try { db.exec('ROLLBACK') } catch { /* ignore */ }
+      throw new Error(`Migration ${file} failed; the migration transaction was rolled back.`, { cause: e })
     }
   }
 }

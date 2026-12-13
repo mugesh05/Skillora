@@ -10,7 +10,11 @@
     "start": "node server/index.js",
     "migrate": "node run_migration.js",
     "test:e2e": "node tests/e2e.mjs",
-    "test:security": "node --test tests/security-r2.test.js"
+    "test:security": "node --test tests/security-r2.test.js",
+    "test:backup": "node --test tests/database-backup.test.js",
+    "test:config": "node --test tests/config.test.js",
+    "test:secrets": "node tests/secret-scan.mjs",
+    "db:restore": "node server/restoreDatabaseBackup.js"
   },
   "engines": {
     "node": ">=22.13.0"

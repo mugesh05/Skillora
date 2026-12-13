@@ -21,9 +21,9 @@ const sections = [
   {
     title: 'Payments, escrow, and refunds',
     questions: [
-      ['Are payments live on mainnet?', 'No live payment guarantee is made here. The current release uses simulated flows by default outside production; real on-chain escrow requires a reviewed contract and external verification before launch.'],
-      ['What is escrow?', 'Escrow is intended to hold payment until the agreed work is reviewed. Do not send funds based on a simulated status or an unverified transaction record.'],
-      ['How do refunds and disputes work?', 'Open a support ticket and include the order number and relevant details. Admin dispute status is not proof that an on-chain refund or transfer occurred.'],
+      ['Are payments live on mainnet?', 'No. Payments and escrow are unavailable in this release. Do not send funds based on an app screen or transaction reference.'],
+      ['What is escrow?', 'Escrow is intended to hold payment until agreed work is reviewed. Skillrora does not provide an escrow service in this release.'],
+      ['How do refunds and disputes work?', 'Open a support ticket and include the order number and relevant details. This release cannot settle or refund funds; a dispute status is not proof of a transfer.'],
     ],
   },
   {
@@ -66,7 +66,7 @@ export default function HelpCenter() {
             ))}
           </section>
         ))}
-        <p style={{ fontSize: 13, color: 'var(--sk-muted)' }}>Skillrora V1.0 release candidate · Payment and escrow features require external verification before production use.</p>
+        <p style={{ fontSize: 13, color: 'var(--sk-muted)' }}>Skillrora V1.0 release candidate · Payment and escrow are unavailable in this release.</p>
       </main>
       <Footer />
     </div>

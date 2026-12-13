@@ -1,7 +1,6 @@
 import { Router } from 'express'
 import { db } from '../db.js'
 import { requireAuth, requireRole, safeJson, sanitizeUser } from '../middleware/auth.js'
-import { escrowMode } from '../services/blockchainVerifier.js'
 
 const router = Router()
 
@@ -86,41 +85,8 @@ router.get('/disputes', (_req, res) => {
   res.json({ items })
 })
 
-router.put('/disputes/:id/resolve', (req, res) => {
-  if (escrowMode() !== 'simulated') {
-    return res.status(503).json({ error: 'Dispute settlement is disabled until a reviewed escrow settlement flow is available. No payment state was changed.' })
-  }
-  const { resolution, admin_notes = '' } = req.body || {}
-  if (!['release_to_freelancer', 'refund_to_client'].includes(resolution)) {
-    return res.status(400).json({ error: 'Valid resolution action is required.' })
-  }
-
-  const dispute = db.prepare('SELECT * FROM disputes WHERE id = ?').get(Number(req.params.id))
-  if (!dispute) return res.status(404).json({ error: 'Dispute not found.' })
-
-  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(dispute.order_id)
-  if (!order) return res.status(404).json({ error: 'Associated order not found.' })
-
-  const newStatus = resolution === 'release_to_freelancer' ? 'resolved_released' : 'resolved_refunded'
-  const newEscrow = resolution === 'release_to_freelancer' ? 'approved_released' : 'refunded'
-  const newOrder = resolution === 'release_to_freelancer' ? 'completed' : 'cancelled'
-  const newPayStatus = resolution === 'release_to_freelancer' ? 'verified_paid' : 'refunded'
-
-  db.prepare(`
-    UPDATE disputes
-    SET status = ?, admin_notes = ?, resolved_by = ?, updated_at = datetime('now')
-    WHERE id = ?
-  `).run(newStatus, admin_notes, req.user.id, dispute.id)
-
-  db.prepare('UPDATE orders SET status = ?, escrow_status = ? WHERE id = ?').run(newOrder, newEscrow, order.id)
-  db.prepare('UPDATE payments SET status = ? WHERE order_id = ?').run(newPayStatus, order.id)
-
-  const bodyMsg = `Dispute on order #${order.order_code} was recorded in simulated mode. No funds were transferred or refunded.`
-
-  db.prepare('INSERT INTO notifications (user_id, type, title, body, link) VALUES (?, ?, ?, ?, ?)').run(order.client_id, 'escrow', 'Dispute Resolved', bodyMsg, '/orders')
-  db.prepare('INSERT INTO notifications (user_id, type, title, body, link) VALUES (?, ?, ?, ?, ?)').run(order.freelancer_id, 'escrow', 'Dispute Resolved', bodyMsg, '/orders')
-
-  res.json({ ok: true, status: newStatus, escrow_status: newEscrow })
+router.put('/disputes/:id/resolve', (_req, res) => {
+  res.status(503).json({ error: 'Dispute settlement is unavailable until a reviewed escrow settlement flow exists. No dispute or payment state was changed.' })
 })
 
 router.get('/orders', (_req, res) => {

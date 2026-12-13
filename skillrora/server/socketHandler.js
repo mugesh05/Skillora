@@ -37,23 +37,25 @@ export function attachSocketIO(app) {
     const uid = socket.user.id;
     socket.join(`user:${uid}`);
 
-    socket.on('joinRoom', (room) => {
-      if (typeof room !== 'string') return;
+    socket.on('joinRoom', (room, acknowledge) => {
+      let joined = false;
       // Only allow joining user's own room or conversations they participate in
-      if (room === `user:${uid}`) {
+      if (typeof room === 'string' && room === `user:${uid}`) {
         socket.join(room);
-        return;
+        joined = true;
       }
-      const match = room.match(/^conversation:(\d+)$/);
-      if (match) {
+      const match = typeof room === 'string' && room.match(/^conversation:(\d+)$/);
+      if (!joined && match) {
         const convId = Number(match[1]);
         const conv = db
           .prepare('SELECT id FROM conversations WHERE id = ? AND (user1_id = ? OR user2_id = ?)')
           .get(convId, uid, uid);
         if (conv || socket.user.role === 'admin') {
           socket.join(room);
+          joined = true;
         }
       }
+      if (typeof acknowledge === 'function') acknowledge({ ok: joined });
     });
 
     socket.on('message', (data) => {

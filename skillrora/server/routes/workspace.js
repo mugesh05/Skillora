@@ -1,11 +1,8 @@
 import { Router } from 'express'
 import multer from 'multer'
 import path from 'node:path'
-import { db, runTransaction, uploadsDir, BLOCK_EXPLORERS } from '../db.js'
+import { db, uploadsDir } from '../db.js'
 import { requireAuth, requireRole, safeJson, sanitizeUser } from '../middleware/auth.js';
-import { verifyEscrowTransaction } from '../services/blockchainVerifier.js';
-import { escrowMode } from '../services/blockchainVerifier.js';
-import { ethers } from 'ethers';
 
 const router = Router()
 
@@ -263,193 +260,12 @@ router.post('/orders', requireAuth, requireRole('client'), (req, res) => {
   res.status(201).json({ order: created })
 })
 
-// Escrow Deposit Handler – now verifies on‑chain transaction
-router.post('/orders/:id/escrow/deposit', requireAuth, requireRole('client'), async (req, res) => {
-  if (escrowMode() !== 'onchain') {
-    return res.status(503).json({ error: 'On-chain escrow is disabled.' });
-  }
-  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id));
-  if (!order) return res.status(404).json({ error: 'Order not found.' });
-  if (order.client_id !== req.user.id) return res.status(403).json({ error: 'Unauthorized.' });
-  if (order.escrow_status !== 'pending_deposit') {
-    return res.status(400).json({ error: `Escrow already processed (Current state: ${order.escrow_status}).` });
-  }
-
-  const { tx_hash, client_wallet } = req.body || {};
-  if (!tx_hash || typeof tx_hash !== 'string' || tx_hash.trim().length < 8) {
-    return res.status(400).json({ error: 'A valid blockchain transaction hash is required for escrow deposit verification.' });
-  }
-
-  // Derive trusted parameters from the order
-  const expectedNetwork = order.crypto_network;
-  const expectedCurrency = order.currency; // e.g., 'USDT' or 'ETH'
-  const tokenAddressMap = {
-    Polygon: {
-      USDT: process.env.POLYGON_USDT,
-      USDC: process.env.POLYGON_USDC,
-      ETH: null,
-    },
-    Ethereum: {
-      USDT: process.env.ETHEREUM_USDT,
-      USDC: process.env.ETHEREUM_USDC,
-      ETH: null,
-    },
-    Arbitrum: {
-      USDT: process.env.ARBITRUM_USDT,
-      USDC: process.env.ARBITRUM_USDC,
-      ETH: null,
-    },
-  };
-  const expectedTokenAddress = tokenAddressMap[expectedNetwork][expectedCurrency] || null;
-  const expectedAmount = ethers.parseUnits(order.amount.toString(), expectedCurrency === 'ETH' ? 18 : 6); // assuming 6 decimals for USDT/USDC
-
-  try {
-    const verification = await verifyEscrowTransaction({
-      txHash: tx_hash.trim(),
-      network: expectedNetwork,
-      tokenAddress: expectedTokenAddress,
-      recipient: process.env.ESCROW_ADDRESS,
-      amount: expectedAmount,
-    });
-
-    // Ensure the sender matches the client wallet (if provided)
-    if (client_wallet && verification.from && verification.from.toLowerCase() !== client_wallet.trim().toLowerCase()) {
-      throw new Error('Transaction sender does not match provided wallet address');
-    }
-
-    // Perform atomic DB update within a transaction
-    const now = new Date().toISOString();
-    runTransaction(() => {
-      db.prepare(`
-        UPDATE orders SET
-          status = 'in_progress',
-          escrow_status = 'in_escrow',
-          escrow_tx_hash = ?,
-          escrow_confirmations = ?,
-          escrow_verified_at = ?,
-          client_wallet = ?,
-          crypto_network = ?
-        WHERE id = ?
-      `).run(
-        verification.txHash,
-        verification.confirmations,
-        now,
-        client_wallet?.trim() || req.user.wallet_address || '',
-        expectedNetwork,
-        order.id
-      );
-
-      db.prepare(`
-        UPDATE payments SET
-          status = 'in_escrow',
-          tx_hash = ?,
-          block_number = ?,
-          explorer_url = ?,
-          crypto_network = ?,
-          escrow_verified_at = ?
-        WHERE order_id = ?
-      `).run(
-        verification.txHash,
-        verification.blockNumber,
-        verification.explorerUrl,
-        expectedNetwork,
-        now,
-        order.id
-      );
-    });
-
-    // Notification to freelancer
-    db.prepare(`INSERT INTO notifications (user_id, type, title, body, link) VALUES (?, 'escrow', 'Escrow Deposit Confirmed', ?, '/orders')`)
-      .run(order.freelancer_id, `Client deposited ${order.amount} ${order.currency} into escrow for #${order.order_code}. You may begin work.`);
-
-    const updated = db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id);
-    return res.json({ ok: true, order: updated, verification });
-  } catch (e) {
-    console.error('Escrow deposit verification failed', e);
-    return res.status(400).json({ error: e.message });
-  }
+router.post('/orders/:id/escrow/deposit', requireAuth, requireRole('client'), (_req, res) => {
+  res.status(503).json({ error: 'Escrow deposits are unavailable in this release. Do not send funds.' });
 });
-  
 
-
-// Escrow Release Handler – now calls on‑chain release
-router.post('/orders/:id/escrow/release', requireAuth, requireRole('client'), async (req, res) => {
-  if (escrowMode() !== 'onchain') {
-    return res.status(503).json({ error: 'On-chain escrow release is disabled.' });
-  }
-  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id));
-  if (!order) return res.status(404).json({ error: 'Order not found.' });
-  if (order.client_id !== req.user.id) return res.status(403).json({ error: 'Unauthorized.' });
-  if (!['in_escrow', 'work_delivered'].includes(order.escrow_status)) {
-    return res.status(400).json({ error: 'Order is not in an escrow state that can be released.' });
-  }
-
-  if (!process.env.ESCROW_ADDRESS || !process.env.PRIVATE_KEY) {
-    return res.status(503).json({ error: 'Escrow contract not configured.' });
-  }
-
-  try {
-    // Call the escrow contract release function
-    const network = order.crypto_network || 'Polygon';
-    const providerUrl = {
-      Polygon: process.env.RPC_POLYGON_AMOY,
-      Ethereum: process.env.RPC_ETHEREUM_SEPOLIA,
-      Arbitrum: process.env.RPC_ARBITRUM_SEPOLIA,
-    }[network];
-    if (!providerUrl) throw new Error('RPC URL not configured for network');
-
-    const provider = new ethers.JsonRpcProvider(providerUrl);
-    const signer = new ethers.Wallet(process.env.PRIVATE_KEY, provider);
-    const escrowAbi = [
-      'function release(uint256 _milestoneId) external',
-    ];
-    const contract = new ethers.Contract(process.env.ESCROW_ADDRESS, escrowAbi, signer);
-    const onChainId = BigInt(req.body?.milestoneId || order.id);
-    const tx = await contract.release(onChainId);
-    const receipt = await tx.wait();
-
-    const now = new Date().toISOString();
-    db.prepare(`
-      UPDATE orders SET
-        status = 'completed',
-        escrow_status = 'approved_released',
-        release_tx_hash = ?,
-        escrow_confirmations = ?,
-        escrow_verified_at = ?
-      WHERE id = ?
-    `).run(
-      receipt.transactionHash,
-      receipt.confirmations,
-      now,
-      order.id
-    );
-
-    db.prepare(`
-      UPDATE payments SET
-        status = 'verified_paid',
-        tx_hash = ?,
-        block_number = ?,
-        explorer_url = ?,
-        escrow_verified_at = ?
-      WHERE order_id = ?
-    `).run(
-      receipt.transactionHash,
-      receipt.blockNumber,
-      `${BLOCK_EXPLORERS[network] || ''}${receipt.transactionHash}`,
-      now,
-      order.id
-    );
-
-    // Notification to freelancer
-    db.prepare(`INSERT INTO notifications (user_id, type, title, body, link) VALUES (?, 'escrow', 'Escrow Released to Your Wallet', ?, '/orders')`)
-      .run(order.freelancer_id, `Payment of ${order.amount} ${order.currency} was approved and released to your wallet for order #${order.order_code}.`);
-
-    const updated = db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id);
-    return res.json({ ok: true, order: updated, releaseTx: receipt.transactionHash });
-  } catch (e) {
-    console.error('Escrow release failed', e);
-    return res.status(400).json({ error: e.message });
-  }
+router.post('/orders/:id/escrow/release', requireAuth, requireRole('client'), (_req, res) => {
+  res.status(503).json({ error: 'Escrow releases are unavailable in this release. No payment state was changed.' });
 });
 
 
@@ -499,8 +315,8 @@ router.put('/orders/:id/status', requireAuth, (req, res) => {
   if (status === 'completed' && req.user.id !== order.client_id) {
     return res.status(403).json({ error: 'Only the client can approve and complete an order.' })
   }
-  if (status === 'completed' && escrowMode() !== 'simulated') {
-    return res.status(503).json({ error: 'Order completion requires a verified escrow release.' })
+  if (status === 'completed') {
+    return res.status(503).json({ error: 'Order completion requires a reviewed escrow release flow. No payment state was changed.' })
   }
 
   const newEscrow = status === 'delivered' ? 'work_delivered' : status === 'completed' ? 'approved_released' : order.escrow_status
@@ -667,55 +483,7 @@ router.post('/orders/:id/revision', requireAuth, requireRole('client'), (req, re
 
 // ─── Accept Work & Complete Order ─────────────────────────────────────────────
 router.post('/orders/:id/accept', requireAuth, requireRole('client'), (req, res) => {
-  if (escrowMode() !== 'simulated') {
-    return res.status(503).json({ error: 'Simulated escrow release is disabled. Use a reviewed on-chain release flow.' })
-  }
-  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id))
-  if (!order) return res.status(404).json({ error: 'Order not found.' })
-  if (order.client_id !== req.user.id) return res.status(403).json({ error: 'Only the client can accept delivered work.' })
-  if (order.escrow_status !== 'work_delivered' && order.status !== 'delivered') {
-    return res.status(400).json({ error: 'Work must be in delivered state to accept.' })
-  }
-
-  const releaseTxHash = `0x${Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`
-  const explorerBase = BLOCK_EXPLORERS[order.crypto_network] || BLOCK_EXPLORERS.Polygon
-  const explorerUrl = `${explorerBase}${releaseTxHash}`
-
-  db.prepare(`
-    UPDATE orders SET status = 'completed', escrow_status = 'approved_released',
-      release_tx_hash = ?
-    WHERE id = ?
-  `).run(releaseTxHash, order.id)
-
-  db.prepare(`
-    UPDATE payments SET status = 'verified_paid', tx_hash = ?, explorer_url = ?
-    WHERE order_id = ?
-  `).run(releaseTxHash, explorerUrl, order.id)
-
-  if (order.project_id) {
-    db.prepare("UPDATE projects SET status = 'completed', progress = 100 WHERE id = ?").run(order.project_id)
-  }
-
-  // Notify freelancer (deduplicated)
-  notifyOnce(
-    order.freelancer_id,
-    'order',
-    'Work Accepted & Escrow Released!',
-    `${req.user.name} accepted your work on order #${order.order_code}. Payment of ${order.amount} ${order.currency} has been released from escrow to your wallet!`,
-    '/orders'
-  )
-
-  // Notify client to leave feedback (deduplicated)
-  notifyOnce(
-    order.client_id,
-    'review',
-    'Share Your Feedback',
-    `Order #${order.order_code} is complete! Share your feedback to help other clients find great freelancers.`,
-    '/orders'
-  )
-
-  const updated = db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id)
-  res.json({ ok: true, order: updated, explorer_url: explorerUrl })
+  res.status(503).json({ error: 'Order acceptance and escrow release are unavailable until a reviewed settlement flow is implemented.' })
 })
 
 // ─── Enhanced Review with detailed ratings ─────────────────────────────────────
@@ -898,7 +666,7 @@ router.get('/payments', requireAuth, (req, res) => {
     items,
     supportedCryptos: ['USDT', 'USDC', 'ETH', 'BTC'],
     supportedNetworks: ['Polygon', 'Ethereum', 'Arbitrum', 'Bitcoin'],
-    escrowModel: 'non_custodial_smart_contract_testnet',
+    escrowModel: 'disabled',
   })
 })
 

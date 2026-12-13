@@ -12,6 +12,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: skillrora
@@ -27,8 +28,13 @@ jobs:
           cache-dependency-path: skillrora/package-lock.json
       - run: npm ci --include=dev
       - run: npm run build
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --audit-level=high
+      - name: Check server JavaScript syntax
+        run: find server -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: npm run test:secrets
+      - run: npm run test:config
       - run: npm run test:security
+      - run: npm run test:backup
       - name: Run API and socket end-to-end tests
         env:
           NODE_ENV: test
@@ -37,6 +43,7 @@ jobs:
           ESCROW_MODE: disabled
           PORT: 5000
           SQLITE_PATH: /tmp/skillrora-ci.db
+          UPLOADS_PATH: /tmp/skillrora-ci-uploads
         run: |
           set -eu
           node server/index.js > /tmp/skillrora-server.log 2>&1 &

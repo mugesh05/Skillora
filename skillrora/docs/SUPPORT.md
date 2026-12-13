@@ -4,11 +4,11 @@
 
 Customers and freelancers can open `/support` to create tickets for payment, order, account, technical issue, refund, or other topics. Ticket creation is rate-limited; customers see only tickets they own. Admins can open the same page to filter by status, assign an admin, update priority/status, reply, and close tickets. Replies are retained in ticket history and create an in-app notification.
 
-Ticket email confirmations and reply notices are sent only when all SMTP variables are configured. The server logs a one-time configuration warning when SMTP is unavailable; ticket responses explicitly report that email was not sent. Delivery retries are bounded, and logs contain no recipient address or message content. Do not rely on email as the only support record.
+Ticket email confirmations and reply notices are sent only when all SMTP variables are configured. Production startup requires SMTP configuration; local development may omit it, and ticket responses explicitly report when email was not sent. Delivery retries are bounded, and logs contain no recipient address or message content. Do not rely on email as the only support record.
 
 ## SMTP
 
-Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `EMAIL_FROM` in the hosting secret manager. Use a provider account authorized to send from `EMAIL_FROM`, TLS-enabled SMTP, and a dedicated app credential. Test verification, password reset, ticket creation, and admin reply delivery with non-production accounts. Unavailable email does not prevent account creation or ticket creation; verification/password recovery may therefore require operator assistance.
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `EMAIL_FROM` in the hosting secret manager. Use a provider account authorized to send from `EMAIL_FROM`, TLS-enabled SMTP, and a dedicated app credential. Test verification, password reset, ticket creation, and admin reply delivery with non-production accounts. Production startup validates the presence of configuration but does not prove that the SMTP provider accepts or delivers messages.
 
 Automated order confirmation, payment confirmation, delivery/completion email, durable email deduplication, and an email outbox are not implemented. Do not advertise those notifications as available.
 
@@ -20,4 +20,4 @@ Without a configured number, use the in-app ticket path. Do not use a personal o
 
 ## Help Center content
 
-The customer Help Center covers accounts, security, orders, delivery, payments, escrow, refunds, disputes, and messaging. Review its copy whenever production capabilities or support channels change; in particular, do not imply that simulated escrow moves funds.
+The customer Help Center covers accounts, security, orders, delivery, payments, escrow, refunds, disputes, and messaging. Review its copy whenever production capabilities or support channels change; escrow is unavailable in this release.

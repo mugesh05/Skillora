@@ -35,4 +35,26 @@ router.post('/', requireAuth, async (req, res) => {
   }
 });
 
+router.patch('/:id', requireAuth, (req, res) => {
+  const offerId = Number(req.params.id)
+  if (!Number.isInteger(offerId) || offerId < 1) {
+    return res.status(400).json({ error: 'Invalid offer ID.' })
+  }
+  const offer = db.prepare('SELECT * FROM offers WHERE id = ?').get(offerId)
+  if (!offer) return res.status(404).json({ error: 'Offer not found.' })
+  if (offer.seller_id !== req.user.id) {
+    return res.status(403).json({ error: 'Only the gig owner can respond to this offer.' })
+  }
+  if (offer.status !== 'pending') {
+    return res.status(409).json({ error: 'This offer has already been answered.' })
+  }
+  const { status } = req.body || {}
+  if (!['accepted', 'rejected'].includes(status)) {
+    return res.status(400).json({ error: 'Offer status must be accepted or rejected.' })
+  }
+  db.prepare("UPDATE offers SET status = ? WHERE id = ? AND status = 'pending'").run(status, offerId)
+  const updated = db.prepare('SELECT * FROM offers WHERE id = ?').get(offerId)
+  res.json({ offer: updated })
+})
+
 export default router;

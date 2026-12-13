@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import { createRequire } from 'node:module'
 const require = createRequire(new URL('../package.json', import.meta.url))
 const PORT = process.env.TEST_PORT || 5000
@@ -43,14 +44,16 @@ const admin = (await call('GET', '/auth/me', adminTok)).j?.user
 const gig = gigs[0]
 const users = (await call('GET', '/admin/users', adminTok)).j?.items || []
 const seller = users.find((u) => u.id === gig.seller_id)
-const sellerTok = await login(seller.email, 'Skillrora123!'); ok('seller (seeded) login', !!sellerTok, seller.email)
+const sellerTok = await login(seller.email, process.env.DEMO_PASSWORD || 'Skillrora123!'); ok('seller (seeded) login', !!sellerTok, seller.email)
 const other = users.find((u) => u.role === 'freelancer' && u.id !== gig.seller_id)
-const otherTok = await login(other.email, 'Skillrora123!'); ok('other freelancer login', !!otherTok)
+const otherTok = await login(other.email, process.env.DEMO_PASSWORD || 'Skillrora123!'); ok('other freelancer login', !!otherTok)
 
 // --- unauth protections
 for (const [m, p, b] of [['POST', '/offers', { gig_id: gig.id, price: 5 }], ['GET', '/tickets'], ['GET', '/favorites'], ['POST', '/milestones', { order_id: 1, title: 'x', amount: 5 }], ['POST', '/gig_extras', { gig_id: gig.id, title: 'x', price: 5 }], ['POST', '/milestones/1/release']]) {
   r = await call(m, p, null, b); ok(`unauth ${m} ${p} -> 401`, r.s === 401, r.s)
 }
+r = await call('GET', '/files/quota'); ok('file quota requires authentication', r.s === 401)
+r = await call('POST', '/files/presign-upload', null, {}); ok('file presign requires authentication', r.s === 401)
 
 // --- order + escrow
 r = await call('POST', '/orders', buyer, { gig_id: gig.id }); const order = r.j?.order; ok('create order', r.s === 201 && order, short(r))
@@ -60,6 +63,7 @@ r = await call('POST', `/orders/${order.id}/escrow/deposit`, buyer, { tx_hash: '
 r = await call('POST', `/orders/${order.id}/submit`, sellerTok, { message: 'Here is the work', delivery_links: ['https://example.com/a'] }); ok('unfunded order rejects work submission', r.s === 409, short(r))
 r = await call('POST', `/orders/${order.id}/accept`, buyer, {}); ok('disabled escrow rejects release', r.s === 503, short(r))
 r = await call('PUT', `/orders/${order.id}/status`, buyer, { status: 'completed' }); ok('disabled escrow rejects manual completion', r.s === 503, short(r))
+r = await call('POST', '/payments/escrow/verify', buyer, { orderId: order.id, txHash: '0x123', network: 'Polygon', tokenAddress: '0x123', amount: 1 }); ok('disabled escrow rejects generic verification', r.s === 503, short(r))
 r = await call('GET', '/orders', buyer); const mine = r.j?.items?.find((o) => o.id === order.id)
 ok('unfunded order remains pending', mine?.status === 'requirements' && mine?.escrow_status === 'pending_deposit', JSON.stringify({ s: mine?.status, e: mine?.escrow_status }))
 r = await call('POST', `/orders/${order.id}/review`, buyer, { rating: 5, comment: 'Great work!' }); ok('uncompleted order cannot be reviewed', r.s === 400, short(r))
@@ -72,7 +76,7 @@ const d = disputes.find((x) => x.order_id === order.id); ok('admin sees dispute'
 r = await call('PUT', `/admin/disputes/${d?.id}/resolve`, adminTok, { resolution: 'refund_to_client', admin_notes: 'ok' }); ok('disabled escrow blocks dispute settlement', r.s === 503, short(r))
 
 // --- milestones
-const order3Response = await call('POST', '/orders', buyer, { gig_id: gigs[1].id })
+const order3Response = await call('POST', '/orders', buyer, { gig_id: gigs[0].id })
 const order3 = order3Response.j?.order
 ok('create second order', !!order3, short(order3Response))
 r = await call('POST', '/milestones', otherTok, { order_id: order3.id, title: 'Stranger', amount: 5 }); ok('stranger cannot create milestone', r.s === 403, r.s)

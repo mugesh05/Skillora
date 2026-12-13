@@ -84,7 +84,7 @@ export default function Explore() {
           <span className="sk-badge blue" style={{ marginBottom: 8 }}>CRYPTO SERVICE CATALOG</span>
           <h1 style={{ margin: '0 0 8px', fontSize: 32 }}>Explore 15 Categories of Crypto Services</h1>
           <p style={{ margin: '0 0 18px', color: 'var(--sk-muted)' }}>
-            Explore fixed-price services. Payment and escrow status may be simulated; verify any transaction independently.
+            Explore fixed-price services. Payment and escrow are unavailable in this release; do not send funds based on app records.
           </p>
 
           <form
@@ -126,7 +126,7 @@ export default function Explore() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 24, alignItems: 'start' }} className="sk-explore-grid">
+        <div style={{ display: 'grid', gap: 24, alignItems: 'start' }} className="sk-explore-grid">
           {/* Filters Sidebar */}
           <aside className="sk-card" style={{ padding: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>

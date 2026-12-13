@@ -31,12 +31,12 @@ This is a release candidate checklist. A checked build or CI result does not ove
 
 ## Known blockers
 
-1. **Critical — no production escrow:** Render previously configured simulated payments. Startup now refuses simulated production mode, but there is no escrow contract in this repository and on-chain dispute settlement/refunds are not implemented. Do not accept real funds or set the release ready.
-2. **High — data durability must be verified:** the Render blueprint specifies a paid persistent disk. A successful health response only confirms configured paths, not that the host volume is mounted or backups restore. No live deployment or persistence test was performed.
-3. **High — incomplete notifications:** email is available for verification, password reset, ticket creation, and admin replies when SMTP is configured. Order/payment/delivery/completion emails and durable deduplication are not implemented.
-4. **High — no automated browser/device audit:** the repository has API/socket end-to-end tests but no complete Playwright UI suite or verified mobile/tablet/desktop test results.
-5. **High — external service configuration:** production SMTP, support WhatsApp number, Render secrets, persistent storage, and escrow network/contract configuration require owner setup and independent verification.
-6. **Pending — dependency audit and CI:** outcomes must be recorded from the release branch after the workflow completes.
+1. **Critical — no production escrow:** deposit, release, and dispute settlement endpoints are disabled; the contracts have no repository-backed security test suite and no independent professional audit. Do not accept real funds or set the release ready.
+2. **High — live durability is unverified:** daily SQLite snapshots are created in a dedicated R2 bucket with integrity checks and seven-day retention, but live bucket access, Render disk persistence, and an operator restore are not tested.
+3. **High — SMTP is unverified:** production startup requires SMTP configuration, but no real verification, reset, ticket, or reply email was sent in this environment.
+4. **High — browser/device audit outstanding:** there are no executed desktop/tablet/mobile browser results covering the requested journeys.
+5. **High — external service configuration:** production SMTP, R2 upload and backup buckets, support WhatsApp number, Render secrets, and persistent storage require owner setup and independent verification.
+6. **Pending — CI and dependency audit:** the observed workflow run did not finish its E2E step; record a successful run on the final release commit before considering release.
 
 ## Deployment and rollback
 

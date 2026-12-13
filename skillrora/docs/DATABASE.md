@@ -8,21 +8,27 @@ Set `SQLITE_PATH` and `UPLOADS_PATH` to directories on the same durable host vol
 
 Never use an ephemeral container filesystem for production records. Verify durability by creating a controlled test record and file, restarting the service, and confirming both remain. Do not copy a live SQLite database file alone while WAL mode is active.
 
-## Backup procedure
+## Automated SQLite backups
 
-1. Schedule backups during a maintenance window and restrict access to the operator host.
-2. Use SQLite's online backup API/CLI (for example, `sqlite3 /var/data/skillrora.db ".backup '/secure-backup/skillrora-YYYYMMDD.db'"`) rather than copying the live database file.
-3. Back up uploaded files from `/var/data/uploads` at the same recovery point. Use a private, encrypted destination with least-privilege access.
-4. Verify the backup with `PRAGMA integrity_check` and record its timestamp, size, and checksum. Do not put customer data, database backups, or their checksums in public logs or Git.
-5. Retain multiple encrypted recovery points according to an approved retention policy and periodically test restoration.
+The production process creates a consistent SQLite snapshot with `VACUUM INTO` at startup and every 24 hours. It verifies `PRAGMA integrity_check`, uploads the snapshot to the dedicated private `R2_BACKUP_BUCKET_NAME`, and removes snapshots older than seven days only after the new upload succeeds. Startup aborts if the required initial backup cannot be created. SQLite remains the primary database; this object copy is a recovery artifact, not a replacement for SQLite.
 
-The CLI example requires the SQLite command-line tool to be installed separately; it is not a project dependency. Protect backups as customer data and comply with applicable retention/deletion obligations.
+Configure a dedicated, non-public R2 bucket separate from `R2_BUCKET_NAME`. Restrict its credentials to the required object operations, enable the provider's at-rest encryption, and monitor server logs for backup failures. Logs must not contain database contents, object checksums, or credentials. The backup job covers the SQLite database only; coordinate uploaded-file retention and recovery separately.
+
+Backup and restore behavior can be checked locally with `npm run test:backup`. The automated test uses a disposable database and a mocked object-store client; it does not verify live R2 credentials or bucket policy.
 
 ## Recovery procedure
 
-1. Stop the application and prevent writes.
-2. Restore the database and matching uploads backup to the intended durable mount. Preserve an untouched copy of the pre-recovery state for incident investigation where policy permits.
-3. Run `PRAGMA integrity_check` using SQLite and require the result `ok`.
-4. Start the application with the restored `SQLITE_PATH`/`UPLOADS_PATH`; startup migrations must complete without errors.
-5. Verify health, login, ticket/order records, and authorized file retrieval with non-sensitive test accounts before restoring traffic.
-6. Document the recovery point and any missing records. Never claim a backup is valid until a restore test succeeds.
+1. Stop the application and prevent writes. Preserve the existing database and uploads; do not overwrite or delete production data.
+2. Select a verified key from the private backup bucket and restore to a new path first:
+
+   ```sh
+   npm run db:restore -- skillrora/sqlite/<backup-object-key>.sqlite /var/data/skillrora-restore.sqlite
+   ```
+
+   The command verifies SHA-256 metadata and SQLite integrity and refuses to overwrite an existing destination.
+3. Keep the original database untouched. Review the recovery point and compare the restored database in a controlled environment before an authorized operator replaces the active database.
+4. Restore/verify associated upload objects separately; the database backup does not contain R2 upload data.
+5. Start with the intended `SQLITE_PATH`/`UPLOADS_PATH`; confirm migrations, health, login, ticket/order records, and authorized file retrieval using non-sensitive test accounts.
+6. Record the recovery point and any missing records. Never claim a backup is valid until a restore test succeeds.
+
+The R2-backed automated snapshots are stored in the separate private backup bucket. This process does not test a live production restore or guarantee recovery of uploaded files.

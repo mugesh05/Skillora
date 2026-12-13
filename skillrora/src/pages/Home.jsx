@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Coins, Lock, Search, ShieldCheck, Sparkles, Star, Zap } from 'lucide-react'
+import { ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Coins, Search, ShieldCheck, Sparkles, Star, Zap } from 'lucide-react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
 import { api } from '../lib/api.js'
@@ -8,10 +8,10 @@ import { useLanguage } from '../context/LanguageContext.jsx'
 import { CATEGORIES } from '../data/categories.js'
 
 const FAQS = [
-  ['How does cryptocurrency escrow work on Skillrora?', 'Escrow interactions in this release are simulated by default and do not move funds. Real on-chain payments require a reviewed and deployed escrow contract, configured networks, and independent verification before production use.'],
+  ['How does cryptocurrency escrow work on Skillrora?', 'Escrow is unavailable in this release. Do not send funds based on app screens or transaction references. A reviewed and independently audited payment flow is required before launch.'],
   ['Which cryptocurrencies and networks are supported?', 'The application lists USDT, USDC, ETH, and BTC with test-network labels. This release does not provide production-ready on-chain escrow or support Bitcoin transaction verification.'],
-  ['Are there any USD or traditional bank fees?', 'No. Skillrora operates entirely without USD. There are no wire transfer delays, foreign exchange fees, or chargeback fraud risks.'],
-  ['What happens if there is a disagreement on delivered work?', 'Either party can open a dispute from their Orders page. A platform administrator reviews submitted deliverables, evidence, and messages to fairly release or refund the escrow.'],
+  ['Are payments available?', 'No. Payment and escrow are unavailable in this release. Do not send funds or rely on payment records shown in the app.'],
+  ['What happens if there is a disagreement on delivered work?', 'Either party can open a dispute from Orders, but this release cannot settle or refund funds. Contact support and do not treat an app status as payment evidence.'],
 ]
 
 export default function Home() {
@@ -66,7 +66,7 @@ export default function Home() {
                   <span className="sk-crypto-badge usdc">USDC</span>
                   <span className="sk-crypto-badge eth">ETH</span>
                   <span className="sk-crypto-badge btc">BTC</span>
-                  <span className="sk-escrow-badge in_escrow"><Lock size={12} /> SMART ESCROW</span>
+                  <span className="sk-escrow-badge">ESCROW UNAVAILABLE</span>
                 </div>
 
                 <form onSubmit={onSearch} style={{ display: 'flex', gap: 8, background: 'var(--sk-bg)', padding: 8, borderRadius: 14, border: '1px solid var(--sk-border)', flexWrap: 'wrap' }}>

@@ -383,6 +383,7 @@ button, input, select, textarea { font-family: inherit; }
   grid-template-columns: 1.5fr repeat(4, 1fr);
   gap: 32px;
 }
+.sk-explore-grid { grid-template-columns: 260px minmax(0, 1fr); }
 .sk-footer .sk-brand { color: #fff; margin-bottom: 12px; }
 .sk-footer p { font-size: 14px; line-height: 1.6; color: #94a3b8; margin: 0; }
 .sk-footer h4 { color: #fff; font-size: 14px; margin: 0 0 14px; }
@@ -415,6 +416,7 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 768px) {
   .sk-header-inner { padding: 0 16px; gap: 12px; }
   .sk-grid-4, .sk-grid-3, .sk-grid-2 { grid-template-columns: 1fr; }
+  .sk-explore-grid { grid-template-columns: minmax(0, 1fr); }
   .sk-footer-inner { grid-template-columns: 1fr; }
   .sk-container { padding: 20px 16px; }
 }

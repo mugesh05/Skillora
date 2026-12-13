@@ -8,7 +8,7 @@ export default function Footer() {
 
   return (
     <footer className="sk-footer">
-      <div className="sk-footer-inner" style={{ gridTemplateColumns: '1.5fr 1fr 1fr 1fr 1fr' }}>
+      <div className="sk-footer-inner">
         <div>
           <Link className="sk-brand" to="/">
             <span className="sk-brand-mark">S</span>
@@ -20,7 +20,7 @@ export default function Footer() {
             </div>
           </Link>
           <p style={{ marginTop: 12, lineHeight: 1.6 }}>
-            Connect with clients and freelancers worldwide. Payment and escrow tools require independent verification; simulated actions move no funds.
+            Connect with clients and freelancers worldwide. Payment and escrow are unavailable in this release; app records are not proof of settlement.
           </p>
 
           <div style={{ marginTop: 16, display: 'flex', gap: 6, flexWrap: 'wrap' }}>

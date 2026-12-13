@@ -35,7 +35,7 @@ export const translations = {
     // Hero
     heroBadge: 'Global Crypto Freelance Marketplace',
     heroTitle: 'Decentralized freelance talent. Paid in crypto.',
-    heroSubtitle: 'Find developers, designers, and AI specialists worldwide. Payment and escrow tools require independent verification; simulated actions move no funds.',
+    heroSubtitle: 'Find developers, designers, and AI specialists worldwide. Payment and escrow are unavailable in this release; app records are not proof of settlement.',
     searchPlaceholder: 'Search "Web3 DApp", "Solidity audit", "DeFi UI"...',
     services: 'Services',
     freelancers: 'Freelancers',
@@ -69,7 +69,7 @@ export const translations = {
     step1Title: 'Select Service or Post Job',
     step1Desc: 'Define project scope, deliverables, and budget in USDT, USDC, ETH, or BTC.',
     step2Title: 'Fund Smart Contract Escrow',
-    step2Desc: 'Payment status shown in the app may be simulated and does not confirm a transfer.',
+    step2Desc: 'Payment is unavailable in this release; app status does not confirm a transfer.',
     step3Title: 'Freelancer Executes Work',
     step3Desc: 'Collaborate with real-time messaging, milestone deliveries, and progress tracking.',
     step4Title: 'Approve & Release Crypto',
@@ -82,7 +82,7 @@ export const translations = {
     benefit2Title: 'Instant Borderless Payouts',
     benefit2Desc: 'Send and receive USDT, USDC, ETH, or BTC worldwide in minutes without bank delays.',
     benefit3Title: 'Verified Smart Escrow',
-    benefit3Desc: 'Review delivery and payment terms before proceeding; simulated escrow does not hold funds.',
+    benefit3Desc: 'Escrow is unavailable in this release. Do not send funds based on app records.',
 
     // Escrow & Payments
     escrowStatus: 'Escrow Status',

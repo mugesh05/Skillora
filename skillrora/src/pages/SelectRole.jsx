@@ -72,7 +72,7 @@ export default function SelectRole() {
               </div>
               <h2 style={{ margin: '0 0 8px', fontSize: 24 }}>Become a Buyer</h2>
               <p style={{ color: 'var(--sk-muted)', fontSize: 14, margin: '0 0 20px', lineHeight: 1.5 }}>
-                Find talent and manage projects. Payment and escrow tools require independent verification; simulated actions move no funds.
+                Find talent and manage projects. Payment and escrow are unavailable in this release; app records are not proof of settlement.
               </p>
 
               <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 26px', display: 'flex', flexDirection: 'column', gap: 10 }}>
