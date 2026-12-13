@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, ShieldCheck, Coins, CheckCircle, Clock, AlertTriangle, Wallet } from 'lucide-react'
+import { ExternalLink, AlertTriangle, Coins } from 'lucide-react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
-import { useWallet, NETWORKS } from '../context/WalletContext.jsx'
+import { NETWORKS } from '../context/WalletContext.jsx'
 import { api } from '../lib/api.js'
 
 export default function Payments() {
   const { user } = useAuth()
-  const { account, isConnected, connectWeb3 } = useWallet()
   const [data, setData] = useState({ items: [], gatewayConfigured: true, provider: 'smart_contract_escrow' })
   const [loading, setLoading] = useState(true)
   const [alert, setAlert] = useState({ type: '', text: '' })
@@ -44,17 +43,15 @@ export default function Payments() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginBottom: 20 }}>
           <div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-              <span className="sk-badge blue">BLOCKCHAIN SETTLEMENT</span>
+              <span className="sk-badge blue">UNVERIFIED PAYMENT RECORDS</span>
               <span className="sk-escrow-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <ShieldCheck size={13} /> Zero Chargeback
+                <AlertTriangle size={13} /> Escrow unavailable
               </span>
             </div>
-            <h1 style={{ margin: 0, fontSize: 28 }}>Crypto Payments &amp; Escrow Ledger</h1>
+            <h1 style={{ margin: 0, fontSize: 28 }}>Payment Records</h1>
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <Link to="/orders" className="sk-btn sk-btn-primary">
-              <ShieldCheck size={16} /> Manage Escrow Orders
-            </Link>
+            <Link to="/orders" className="sk-btn sk-btn-primary">View Orders</Link>
           </div>
         </div>
 
@@ -64,25 +61,13 @@ export default function Payments() {
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <Coins size={28} color="var(--sk-primary)" style={{ flexShrink: 0 }} />
               <div>
-                <strong style={{ fontSize: 16, display: 'block' }}>Decentralized Multi-Chain Settlement Active</strong>
+                <strong style={{ fontSize: 16, display: 'block' }}>Escrow and payment status</strong>
                 <p style={{ margin: 0, fontSize: 13, color: 'var(--sk-muted)' }}>
-                  All platform payments are settled exclusively in <strong>USDT, USDC, ETH, or BTC</strong>. No USD or fiat custody.
+                  Escrow is unavailable in this release. Do not send funds based on application records; records are not proof of settlement.
                 </p>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {isConnected ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, background: 'var(--sk-surface)', padding: '6px 12px', borderRadius: 8, border: '1px solid var(--sk-border)' }}>
-                  <Wallet size={14} color="var(--sk-success)" />
-                  <span>Connected: <strong>{account.slice(0, 6)}...{account.slice(-4)}</strong></span>
-                </div>
-              ) : (
-                <button type="button" className="sk-btn sk-btn-outline sk-btn-sm" onClick={connectWeb3}>
-                  <Wallet size={14} /> Connect Web3 Wallet
-                </button>
-              )}
-            </div>
           </div>
         </div>
 
@@ -124,7 +109,7 @@ export default function Payments() {
         ) : filteredItems.length === 0 ? (
           <div className="sk-empty">
             <h3>No crypto payment records found</h3>
-            <p>On-chain records are generated automatically when orders are deposited into smart contract escrow.</p>
+            <p>Escrow is unavailable in this release. Existing app records do not confirm a deposit, release, or refund.</p>
             <Link to="/orders" className="sk-btn sk-btn-primary">View Escrow Orders</Link>
           </div>
         ) : (
@@ -136,7 +121,7 @@ export default function Payments() {
                   <th style={{ padding: '12px 14px' }}>Asset &amp; Network</th>
                   <th style={{ padding: '12px 14px' }}>Counterparty</th>
                   <th style={{ padding: '12px 14px' }}>Gross</th>
-                  <th style={{ padding: '12px 14px' }}>Platform Fee</th>
+                  <th style={{ padding: '12px 14px' }}>Fee (10%)</th>
                   <th style={{ padding: '12px 14px' }}>Net Payout</th>
                   <th style={{ padding: '12px 14px' }}>Escrow Status</th>
                   <th style={{ padding: '12px 14px' }}>On-Chain Proof</th>
@@ -164,14 +149,14 @@ export default function Payments() {
                       <td style={{ padding: '14px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <span className={`sk-crypto-badge ${curr.toLowerCase()}`}>{curr}</span>
-                          <span className="sk-badge gray" style={{ fontSize: 11 }}>{net}</span>
+                          <span className="sk-badge gray" style={{ fontSize: 12 }}>{net}</span>
                         </div>
                       </td>
 
                       <td style={{ padding: '14px' }}>
                         <div style={{ fontWeight: 600 }}>{user?.id === p.payer_id ? p.payee_name : p.payer_name}</div>
                         {(p.payer_wallet || p.payee_wallet) && (
-                          <div style={{ fontSize: 11, color: 'var(--sk-muted)', fontFamily: 'monospace' }}>
+                          <div style={{ fontSize: 12, color: 'var(--sk-muted)', fontFamily: 'monospace' }}>
                             {((user?.id === p.payer_id ? p.payee_wallet : p.payer_wallet) || '').slice(0, 8)}...
                           </div>
                         )}
@@ -204,7 +189,7 @@ export default function Payments() {
                             className="sk-btn sk-btn-outline sk-btn-sm"
                             style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}
                           >
-                            <ExternalLink size={12} /> View TX Proof
+                            <ExternalLink size={12} /> Unverified TX reference
                           </a>
                         ) : (
                           <span style={{ fontSize: 12, color: 'var(--sk-muted)' }}>Pending TX</span>

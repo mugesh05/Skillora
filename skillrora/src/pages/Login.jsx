@@ -36,12 +36,6 @@ export default function Login() {
     }
   }
 
-  const fillDemo = (demoEmail) => {
-    setEmail(demoEmail)
-    setPassword('Skillrora123!')
-    setError('')
-  }
-
   return (
     <div className="page">
       <SEO title="Log in | Skillrora" noIndex />
@@ -54,17 +48,19 @@ export default function Login() {
             <p style={{ color: 'var(--sk-muted)', fontSize: 16, lineHeight: 1.6, margin: '0 0 24px' }}>
               Manage your active projects, proposals, messages, and milestones in one place.
             </p>
-            <div className="sk-card" style={{ padding: 16, background: 'var(--sk-surface-soft)' }}>
-              <strong style={{ fontSize: 13, display: 'block', marginBottom: 10 }}>Quick Demo Accounts (Password: Skillrora123!)</strong>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button type="button" className="sk-btn sk-btn-outline sk-btn-sm" onClick={() => fillDemo('alex@skillrora.com')}>
-                  Freelancer (Alex Morgan)
-                </button>
-                <button type="button" className="sk-btn sk-btn-outline sk-btn-sm" onClick={() => fillDemo('daniel@skillrora.com')}>
-                  Client (Daniel Wilson)
-                </button>
+            {import.meta.env.MODE === 'development' && (
+              <div className="sk-card" style={{ padding: 16, background: 'var(--sk-surface-soft)' }}>
+                <strong style={{ fontSize: 13, display: 'block', marginBottom: 10 }}>Local demo accounts</strong>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <button type="button" className="sk-btn sk-btn-outline sk-btn-sm" onClick={() => setEmail('alex@skillrora.com')}>
+                    Freelancer (Alex Morgan)
+                  </button>
+                  <button type="button" className="sk-btn sk-btn-outline sk-btn-sm" onClick={() => setEmail('daniel@skillrora.com')}>
+                    Client (Daniel Wilson)
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <form className="sk-card" onSubmit={handleSubmit}>

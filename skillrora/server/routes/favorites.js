@@ -9,16 +9,21 @@ const router = express.Router();
 router.post('/', requireAuth, (req, res) => {
   const { target_type = 'gig', target_id } = req.body || {};
   const user_id = req.user.id;
-  if (!target_id) return res.status(400).json({ error: 'target_id required' });
+  const gig_id = Number(target_id)
+  if (target_type !== 'gig' || !Number.isInteger(gig_id) || gig_id < 1) {
+    return res.status(400).json({ error: 'A valid gig target is required.' });
+  }
 
   const exists = db.prepare('SELECT id FROM favorites WHERE user_id = ? AND gig_id = ?')
-    .get(user_id, Number(target_id));
+    .get(user_id, gig_id);
   if (exists) {
     db.prepare('DELETE FROM favorites WHERE id = ?').run(exists.id);
     return res.json({ favorited: false });
   }
-  const info = db.prepare('INSERT INTO favorites (user_id, gig_id, target_type, target_id) VALUES (?,?,?,?)')
-    .run(user_id, Number(target_id), target_type, Number(target_id));
+  const gig = db.prepare('SELECT id FROM gigs WHERE id = ?').get(gig_id)
+  if (!gig) return res.status(404).json({ error: 'Gig not found.' });
+  const info = db.prepare('INSERT INTO favorites (user_id, gig_id) VALUES (?,?)')
+    .run(user_id, gig_id);
   res.json({ favorited: true, id: info.lastInsertRowid });
 });
 

@@ -1,23 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ShieldCheck, ExternalLink, AlertTriangle, CheckCircle,
-  Clock, RotateCcw, Wallet, X, Upload, Star, Send, FileText, ChevronDown, ChevronUp
+  AlertTriangle, CheckCircle,
+  Clock, RotateCcw, X, Upload, Star, Send, FileText, ChevronDown, ChevronUp
 } from 'lucide-react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
-import { useWallet, NETWORKS } from '../context/WalletContext.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { api } from '../lib/api.js'
 import { uploadFile } from '../lib/r2Upload.js'
-
-const ESCROW_CONTRACT_ADDRESSES = {
-  Polygon: '0x71C945c2C467363412581A0eA1501c51e0Fa2b8C',
-  Ethereum: '0x321aF5C8690f38bBfB8d02919F58dB3F1Bcf0A9B',
-  Arbitrum: '0x892a0B92B5F7f4955F11c6d860d5b24cE15132cA',
-  Bitcoin: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx',
-}
 
 const TABS = [
   ['all', 'All Orders'],
@@ -53,7 +45,6 @@ function StarPicker({ value, onChange, label }) {
 
 export default function Orders() {
   const { user } = useAuth()
-  const { account, isConnected, connectWeb3 } = useWallet()
   const { t } = useLanguage()
   const [orders, setOrders] = useState([])
   const [tab, setTab] = useState('all')
@@ -63,11 +54,6 @@ export default function Orders() {
   // Submission history panel
   const [historyOrderId, setHistoryOrderId] = useState(null)
   const [historyData, setHistoryData] = useState(null)
-
-  // Escrow Deposit Modal
-  const [depositModalOrder, setDepositModalOrder] = useState(null)
-  const [depositTxHash, setDepositTxHash] = useState('')
-  const [depositing, setDepositing] = useState(false)
 
   // Submit Work Modal (freelancer)
   const [submitModalOrder, setSubmitModalOrder] = useState(null)
@@ -116,32 +102,6 @@ export default function Orders() {
       setHistoryOrderId(orderId)
     } catch (err) {
       setMsg({ type: 'error', text: err.message })
-    }
-  }
-
-  // ── Escrow Deposit ──────────────────────────────────────────────────────────
-  const handleDepositEscrow = async (e) => {
-    e.preventDefault()
-    if (!depositModalOrder) return
-    setDepositing(true)
-    setMsg({ type: '', text: '' })
-    try {
-      const generatedTx = depositTxHash.trim() ||
-        ('0x' + Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''))
-      const clientWallet = account ||
-        ('0x' + Array.from({ length: 40 }, () => Math.floor(Math.random() * 16).toString(16)).join(''))
-      await api(`/api/orders/${depositModalOrder.id}/escrow/deposit`, {
-        method: 'POST',
-        body: { tx_hash: generatedTx, client_wallet: clientWallet, network: depositModalOrder.crypto_network || 'Polygon' },
-      })
-      setMsg({ type: 'success', text: `Escrow funded! TX: ${generatedTx.slice(0, 10)}... Funds are safely locked.` })
-      setDepositModalOrder(null)
-      setDepositTxHash('')
-      load()
-    } catch (err) {
-      setMsg({ type: 'error', text: err.message })
-    } finally {
-      setDepositing(false)
     }
   }
 
@@ -213,24 +173,6 @@ export default function Orders() {
     }
   }
 
-  // ── Client: Accept Work ─────────────────────────────────────────────────────
-  const handleAcceptWork = async (orderId) => {
-    setMsg({ type: '', text: '' })
-    try {
-      const res = await api(`/api/orders/${orderId}/accept`, { method: 'POST' })
-      setMsg({ type: 'success', text: 'Work accepted! Escrow payment released to the freelancer.' })
-      load()
-      // Auto-open feedback modal
-      const accepted = orders.find(o => o.id === orderId)
-      if (accepted) {
-        setFeedbackOrder({ ...accepted, status: 'completed' })
-        setFbRating(5); setFbQuality(5); setFbComm(5); setFbProf(5); setFbOnTime(5); setFbComment('')
-      }
-    } catch (err) {
-      setMsg({ type: 'error', text: err.message })
-    }
-  }
-
   // ── Dispute ─────────────────────────────────────────────────────────────────
   const handleFileDispute = async (e) => {
     e.preventDefault()
@@ -299,7 +241,7 @@ export default function Orders() {
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
               <span className="sk-badge blue">CRYPTO ESCROW VAULT</span>
               <span className="sk-escrow-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <ShieldCheck size={13} /> Multi-Sig Security
+                <AlertTriangle size={13} /> Escrow unavailable
               </span>
             </div>
             <h1 style={{ margin: 0, fontSize: 28 }}>Orders &amp; Smart Escrow</h1>
@@ -310,6 +252,9 @@ export default function Orders() {
         </div>
 
         {msg.text && <div className={`sk-alert ${msg.type}`}>{msg.text}</div>}
+        <div className="sk-alert warning" role="status">
+          Escrow is unavailable in this release. Do not send funds or treat order/payment records as proof of settlement.
+        </div>
 
         {/* Tab Filters */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
@@ -335,8 +280,7 @@ export default function Orders() {
             {filtered.map((o) => {
               const curr = o.currency || 'USDT'
               const net = o.crypto_network || 'Polygon'
-              const escrowStatus = o.escrow_status || (o.status === 'completed' ? 'approved_released' : o.status === 'delivered' ? 'work_delivered' : 'in_escrow')
-              const netConfig = NETWORKS.find((n) => n.id.toLowerCase() === net.toLowerCase()) || NETWORKS[0]
+              const escrowStatus = o.escrow_status || (o.status === 'completed' ? 'approved_released' : o.status === 'delivered' ? 'work_delivered' : 'pending_deposit')
               const isHistory = historyOrderId === o.id
 
               return (
@@ -351,12 +295,12 @@ export default function Orders() {
                         {/* Workflow Status Badges */}
                         {escrowStatus === 'pending_deposit' && (
                           <span className="sk-badge amber" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <Clock size={12} /> Awaiting Client Deposit
+                            <AlertTriangle size={12} /> Escrow unavailable
                           </span>
                         )}
                         {(escrowStatus === 'in_escrow' || o.status === 'in_progress' || o.status === 'requirements') && escrowStatus !== 'work_delivered' && (
                           <span className="sk-badge blue" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <ShieldCheck size={12} /> Funds Locked · In Progress
+                            <AlertTriangle size={12} /> Escrow status recorded · Unverified
                           </span>
                         )}
                         {o.status === 'in_revision' && (
@@ -371,7 +315,7 @@ export default function Orders() {
                         )}
                         {escrowStatus === 'approved_released' && (
                           <span className="sk-badge green" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <CheckCircle size={12} /> Completed · Escrow Released
+                            <CheckCircle size={12} /> Completed · Payment unverified
                           </span>
                         )}
                         {escrowStatus === 'disputed' && (
@@ -379,7 +323,7 @@ export default function Orders() {
                             <AlertTriangle size={12} /> Under Admin Mediation
                           </span>
                         )}
-                        {escrowStatus === 'refunded' && <span className="sk-badge gray">Refunded to Client</span>}
+                        {escrowStatus === 'refunded' && <span className="sk-badge gray">Refund status unverified</span>}
                       </div>
 
                       <strong style={{ display: 'block', fontSize: 17, marginBottom: 4 }}>{o.title}</strong>
@@ -405,22 +349,20 @@ export default function Orders() {
                     </div>
                   )}
 
-                  {/* Blockchain Proof Bar */}
+                  {/* Unverified transaction references */}
                   <div style={{ padding: '8px 12px', background: 'var(--sk-surface-2)', borderRadius: 8, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                       {o.escrow_tx_hash ? (
-                        <a href={`${netConfig.explorer}/tx/${o.escrow_tx_hash}`} target="_blank" rel="noreferrer"
-                          style={{ color: 'var(--sk-primary)', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
-                          <ExternalLink size={12} /> Deposit TX: {o.escrow_tx_hash.slice(0, 10)}...{o.escrow_tx_hash.slice(-6)}
-                        </a>
+                        <span style={{ color: 'var(--sk-muted)' }}>
+                          Unverified deposit reference: {o.escrow_tx_hash.slice(0, 10)}...{o.escrow_tx_hash.slice(-6)}
+                        </span>
                       ) : (
-                        <span style={{ color: 'var(--sk-muted)' }}>Escrow Deposit: Pending on-chain transfer</span>
+                        <span style={{ color: 'var(--sk-muted)' }}>No verified escrow deposit</span>
                       )}
                       {o.release_tx_hash && (
-                        <a href={`${netConfig.explorer}/tx/${o.release_tx_hash}`} target="_blank" rel="noreferrer"
-                          style={{ color: 'var(--sk-success)', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
-                          <ExternalLink size={12} /> Release TX: {o.release_tx_hash.slice(0, 10)}...{o.release_tx_hash.slice(-6)}
-                        </a>
+                        <span style={{ color: 'var(--sk-muted)' }}>
+                          Unverified release reference: {o.release_tx_hash.slice(0, 10)}...{o.release_tx_hash.slice(-6)}
+                        </span>
                       )}
                     </div>
                     {o.client_wallet && (
@@ -444,15 +386,14 @@ export default function Orders() {
 
                       {/* Client: Deposit Escrow */}
                       {user?.role === 'client' && escrowStatus === 'pending_deposit' && (
-                        <button type="button" className="sk-btn sk-btn-primary sk-btn-sm"
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                          onClick={() => setDepositModalOrder(o)}>
-                          <ShieldCheck size={14} /> Deposit Escrow ({o.amount} {curr})
+                        <button type="button" className="sk-btn sk-btn-outline sk-btn-sm" disabled
+                          title="Escrow is unavailable in this release. Do not send funds.">
+                          <AlertTriangle size={14} /> Escrow unavailable
                         </button>
                       )}
 
                       {/* Freelancer: Submit Work */}
-                      {user?.role === 'freelancer' && ['in_escrow', 'requirements', 'in_progress', 'in_revision'].includes(escrowStatus) && (
+                      {user?.role === 'freelancer' && ['in_escrow', 'in_progress', 'in_revision'].includes(escrowStatus) && (
                         <button type="button" className="sk-btn sk-btn-primary sk-btn-sm"
                           style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                           onClick={() => { setSubmitModalOrder(o); setSubmitMessage(''); setSubmitLinks(''); setSubmitAttachments([]) }}>
@@ -473,10 +414,9 @@ export default function Orders() {
                             onClick={() => setDisputeModalOrder(o)}>
                             <AlertTriangle size={14} /> Dispute
                           </button>
-                          <button type="button" className="sk-btn sk-btn-primary sk-btn-sm"
-                            style={{ background: 'var(--sk-success)', display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                            onClick={() => handleAcceptWork(o.id)}>
-                            <CheckCircle size={14} /> Accept &amp; Complete
+                          <button type="button" className="sk-btn sk-btn-outline sk-btn-sm" disabled
+                            title="Settlement is unavailable in this release.">
+                            <AlertTriangle size={14} /> Settlement unavailable
                           </button>
                         </>
                       )}
@@ -547,57 +487,6 @@ export default function Orders() {
                 </div>
               )
             })}
-          </div>
-        )}
-
-        {/* ── Deposit Escrow Modal ───────────────────────────────────────────── */}
-        {depositModalOrder && (
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
-            <div className="sk-card" style={{ maxWidth: 520, width: '100%', position: 'relative' }}>
-              <button type="button" onClick={() => setDepositModalOrder(null)}
-                style={{ position: 'absolute', right: 14, top: 14, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--sk-muted)' }}>
-                <X size={18} />
-              </button>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                <ShieldCheck size={24} color="var(--sk-primary)" />
-                <h2 style={{ margin: 0, fontSize: 20 }}>Fund Smart Escrow</h2>
-              </div>
-              <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--sk-muted)' }}>
-                Deposit <strong>{depositModalOrder.amount} {depositModalOrder.currency || 'USDT'}</strong> into the Skillrora Escrow contract on <strong>{depositModalOrder.crypto_network || 'Polygon'}</strong>.
-              </p>
-              <div style={{ padding: '12px 14px', background: 'var(--sk-surface-2)', borderRadius: 8, marginBottom: 16, fontSize: 13 }}>
-                <div style={{ marginBottom: 6 }}>
-                  <span style={{ color: 'var(--sk-muted)' }}>Escrow Contract Address:</span><br />
-                  <code style={{ fontSize: 12, wordBreak: 'break-all', fontWeight: 600 }}>
-                    {ESCROW_CONTRACT_ADDRESSES[depositModalOrder.crypto_network] || ESCROW_CONTRACT_ADDRESSES.Polygon}
-                  </code>
-                </div>
-              </div>
-              <form onSubmit={handleDepositEscrow}>
-                <div className="sk-field">
-                  <label>Your Client Wallet Address</label>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <input className="sk-input" value={account || ''} readOnly placeholder="Connect your Web3 wallet..." />
-                    {!isConnected && (
-                      <button type="button" className="sk-btn sk-btn-outline" onClick={connectWeb3}>
-                        <Wallet size={14} /> Connect
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="sk-field">
-                  <label>Transaction Hash (optional — auto-simulated if blank)</label>
-                  <input className="sk-input" value={depositTxHash} onChange={(e) => setDepositTxHash(e.target.value)}
-                    placeholder="0x8a92f0..." />
-                </div>
-                <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-                  <button type="submit" className="sk-btn sk-btn-primary" disabled={depositing} style={{ flex: 1 }}>
-                    {depositing ? 'Verifying on-chain...' : `Confirm Deposit (${depositModalOrder.amount} ${depositModalOrder.currency || 'USDT'})`}
-                  </button>
-                  <button type="button" className="sk-btn sk-btn-outline" onClick={() => setDepositModalOrder(null)}>Cancel</button>
-                </div>
-              </form>
-            </div>
           </div>
         )}
 

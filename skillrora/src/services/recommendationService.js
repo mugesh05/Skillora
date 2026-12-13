@@ -133,7 +133,7 @@ export async function getBuyerRecommendations(userId, { page = 1, limit = 10 } =
       skills: safeJson(f.skills_json, []),
       rating: f.rating,
       review_count: f.review_count,
-      completed_orders: db.prepare('SELECT COUNT(*) as cnt FROM orders WHERE freelancer_id = ? AND status = "completed"').get(f.id).cnt,
+      completed_orders: db.prepare("SELECT COUNT(*) as cnt FROM orders WHERE freelancer_id = ? AND status = 'completed'").get(f.id).cnt,
       starting_price: db.prepare('SELECT MIN(price) as min FROM gigs WHERE seller_id = ?').get(f.id).min || 0,
       explanation: explainFreelancer(f),
     })),

@@ -358,7 +358,12 @@ router.post('/cleanup', requireAuth, async (req, res) => {
   let deletedTemp = 0;
   for (const temp of expiredTemps) {
     if (isR2Configured()) {
-      await deleteR2Object(temp.object_key).catch(() => {});
+      try {
+        await deleteR2Object(temp.object_key);
+      } catch (err) {
+        logFileAudit(temp.id, req.user.id, 'temp_cleanup_delete_failed', err.message || 'R2 delete error');
+        continue;
+      }
     }
     runTransaction(() => {
       db.prepare("UPDATE file_metadata SET upload_status = 'deleted', updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(temp.id);

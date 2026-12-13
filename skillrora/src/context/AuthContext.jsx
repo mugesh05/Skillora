@@ -55,11 +55,15 @@ export function AuthProvider({ children }) {
     setToken(data.token)
     setUser(data.user)
     await refreshNotifications()
-    return data.user
+    return data
   }
 
   const logout = async () => {
-    try { await api('/api/auth/logout', { method: 'POST' }) } catch { /* ignore */ }
+    try {
+      await api('/api/auth/logout', { method: 'POST' })
+    } catch {
+      console.warn('[auth] Server logout failed; the local token was cleared.')
+    }
     setToken(null)
     setUser(null)
     setUnreadNotifications(0)

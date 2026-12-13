@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
-import SEO from '../components/SEO.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 
 export default function Signup() {
@@ -11,6 +10,7 @@ export default function Signup() {
   const [title, setTitle] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [registrationMessage, setRegistrationMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const { register } = useAuth()
   const navigate = useNavigate()
@@ -24,8 +24,12 @@ export default function Signup() {
     }
     setSubmitting(true)
     try {
-      const user = await register({ name, email, password, title })
-      if (!user) throw new Error('Unable to load user profile. Please try again.')
+      const result = await register({ name, email, password, title })
+      if (!result?.user) throw new Error('Unable to load user profile. Please try again.')
+      if (!result.emailSent) {
+        setRegistrationMessage(result.message)
+        return
+      }
       navigate('/select-role', { replace: true })
     } catch (err) {
       setError(err.message || 'Could not create account.')
@@ -36,7 +40,6 @@ export default function Signup() {
 
   return (
     <div className="page">
-      <SEO title="Sign up | Skillrora" noIndex />
       <Header />
       <main className="sk-container" style={{ maxWidth: 540, paddingTop: 36 }}>
         <form className="sk-card" onSubmit={handleSubmit}>
@@ -47,6 +50,12 @@ export default function Signup() {
           </p>
 
           {error && <div className="sk-alert error" role="alert">{error}</div>}
+          {registrationMessage && (
+            <div className="sk-alert info" role="status">
+              {registrationMessage}{' '}
+              <Link to="/select-role" style={{ fontWeight: 700 }}>Continue to Skillrora</Link>
+            </div>
+          )}
 
           <div className="sk-field">
             <label htmlFor="su-name">Full name</label>

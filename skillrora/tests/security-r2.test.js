@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import { Readable } from 'node:stream';
+import { randomBytes } from 'node:crypto';
 import express from 'express';
 import { S3Client } from '@aws-sdk/client-s3';
 
@@ -314,16 +315,18 @@ test('Admin bootstrap, hashed single-use password reset, orderId auth, idempoten
   assert.equal(defaultAdmin, undefined);
 
   // One-time admin bootstrap requires token & only runs once
-  process.env.ADMIN_BOOTSTRAP_TOKEN = 'super-secret-bootstrap-token';
+  const bootstrapToken = randomBytes(32).toString('hex');
+  const bootstrapPassword = randomBytes(24).toString('base64url');
+  process.env.ADMIN_BOOTSTRAP_TOKEN = bootstrapToken;
   const badBoot = await reqJson('/api/auth/bootstrap-admin', {
     method: 'POST',
-    body: { email: 'root@skillrora.com', password: 'StrongAdminPassword123!' },
+    body: { email: 'root@skillrora.com', password: bootstrapPassword },
   });
   assert.equal(badBoot.status, 403);
 
   const okBoot = await reqJson('/api/auth/bootstrap-admin', {
     method: 'POST',
-    body: { bootstrapToken: 'super-secret-bootstrap-token', email: 'root@skillrora.com', password: 'StrongAdminPassword123!' },
+    body: { bootstrapToken, email: 'root@skillrora.com', password: bootstrapPassword },
   });
   assert.equal(okBoot.status, 201);
   assert.equal(okBoot.data.user.role, 'admin');
@@ -331,7 +334,7 @@ test('Admin bootstrap, hashed single-use password reset, orderId auth, idempoten
   // Second bootstrap blocked (409)
   const secondBoot = await reqJson('/api/auth/bootstrap-admin', {
     method: 'POST',
-    body: { bootstrapToken: 'super-secret-bootstrap-token', email: 'root2@skillrora.com', password: 'StrongAdminPassword123!' },
+    body: { bootstrapToken, email: 'root2@skillrora.com', password: bootstrapPassword },
   });
   assert.equal(secondBoot.status, 409);
 
