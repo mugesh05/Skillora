@@ -22,7 +22,7 @@ function TicketDetails({ ticket }) {
       <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{ticket.description}</p>
       {ticket.replies.map((reply) => (
         <div key={reply.id} style={{ borderLeft: '3px solid var(--sk-primary)', padding: '4px 12px', margin: '10px 0' }}>
-          <strong>{reply.author_role === 'admin' ? 'Skillrora Support' : reply.author_name}</strong>
+          <strong>{reply.author_role === 'admin' ? 'LynxWorker Support' : reply.author_name}</strong>
           <p style={{ whiteSpace: 'pre-wrap', margin: '4px 0' }}>{reply.message}</p>
           <small>{reply.created_at}</small>
         </div>

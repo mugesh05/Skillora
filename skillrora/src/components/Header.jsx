@@ -71,10 +71,12 @@ export default function Header({ active }) {
     <>
     <header className="sk-header">
       <div className="sk-header-inner">
-        <Link className="sk-brand" to="/" aria-label="Skillrora home">
-          <span className="sk-brand-mark">S</span>
+        <Link className="sk-brand" to="/" aria-label="LynxWorker home">
+          <span className="sk-brand-mark">
+            <img src="/logo.png" alt="LynxWorker logo" className="sk-brand-logo" />
+          </span>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ lineHeight: 1.1 }}>Skillrora</span>
+            <span style={{ lineHeight: 1.1, letterSpacing: '0.02em' }}>LYNXWORKER</span>
             <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--sk-primary)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
               {t('brandTag')}
             </span>

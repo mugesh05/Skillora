@@ -43,7 +43,7 @@ export default function Signup() {
       <Header />
       <main className="sk-container" style={{ maxWidth: 540, paddingTop: 36 }}>
         <form className="sk-card" onSubmit={handleSubmit}>
-          <span className="sk-badge blue" style={{ marginBottom: 10 }}>JOIN SKILLRORA</span>
+          <span className="sk-badge blue" style={{ marginBottom: 10 }}>JOIN LYNXWORKER</span>
           <h1 style={{ margin: '0 0 6px', fontSize: 28 }}>Create your account</h1>
           <p style={{ color: 'var(--sk-muted)', fontSize: 14, margin: '0 0 22px' }}>
             One unified account gives you access to both Buyer and Seller modes.
@@ -53,7 +53,7 @@ export default function Signup() {
           {registrationMessage && (
             <div className="sk-alert info" role="status">
               {registrationMessage}{' '}
-              <Link to="/select-role" style={{ fontWeight: 700 }}>Continue to Skillrora</Link>
+              <Link to="/select-role" style={{ fontWeight: 700 }}>Continue to LynxWorker</Link>
             </div>
           )}
 

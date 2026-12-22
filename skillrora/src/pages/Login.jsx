@@ -38,12 +38,12 @@ export default function Login() {
 
   return (
     <div className="page">
-      <SEO title="Log in | Skillrora" noIndex />
+      <SEO title="Log in | LynxWorker" noIndex />
       <Header />
       <main className="sk-container" style={{ maxWidth: 960, paddingTop: 40 }}>
         <div className="sk-grid-2" style={{ alignItems: 'center', gap: 40 }}>
           <div>
-            <span className="sk-badge blue" style={{ marginBottom: 14 }}>SKILLRORA MARKETPLACE</span>
+            <span className="sk-badge blue" style={{ marginBottom: 14 }}>LYNXWORKER MARKETPLACE</span>
             <h1 style={{ fontSize: 36, lineHeight: 1.15, margin: '0 0 14px' }}>Welcome back to your workspace.</h1>
             <p style={{ color: 'var(--sk-muted)', fontSize: 16, lineHeight: 1.6, margin: '0 0 24px' }}>
               Manage your active projects, proposals, messages, and milestones in one place.
@@ -65,7 +65,7 @@ export default function Login() {
 
           <form className="sk-card" onSubmit={handleSubmit}>
             <h2 style={{ margin: '0 0 6px' }}>Log in</h2>
-            <p style={{ color: 'var(--sk-muted)', fontSize: 14, margin: '0 0 20px' }}>Enter your Skillrora account credentials.</p>
+            <p style={{ color: 'var(--sk-muted)', fontSize: 14, margin: '0 0 20px' }}>Enter your LynxWorker account credentials.</p>
 
             {error && <div className="sk-alert error" role="alert">{error}</div>}
 

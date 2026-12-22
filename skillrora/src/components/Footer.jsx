@@ -11,9 +11,11 @@ export default function Footer() {
       <div className="sk-footer-inner">
         <div>
           <Link className="sk-brand" to="/">
-            <span className="sk-brand-mark">S</span>
+            <span className="sk-brand-mark">
+              <img src="/logo.png" alt="LynxWorker logo" className="sk-brand-logo" />
+            </span>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ color: '#fff' }}>Skillrora</span>
+              <span style={{ color: '#fff', letterSpacing: '0.02em' }}>LYNXWORKER</span>
               <span style={{ fontSize: 12, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700 }}>
                 {t('brandTag')}
               </span>
@@ -78,7 +80,7 @@ export default function Footer() {
       <div className="sk-footer-bottom">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Shield size={16} color="#22c55e" />
-          <span>© {new Date().getFullYear()} Skillrora · V1.0 release candidate.</span>
+          <span>© {new Date().getFullYear()} LynxWorker · V1.0 release candidate.</span>
         </div>
         <div style={{ display: 'flex', gap: 16 }}>
           <span>In-app support</span>

@@ -110,7 +110,7 @@ export default function Messages() {
 
   return (
     <div className="page">
-      <SEO title="Messages | Skillrora" noIndex />
+      <SEO title="Messages | LynxWorker" noIndex />
       <Header />
       <main className="sk-container">
         <div style={{ marginBottom: 20 }}>

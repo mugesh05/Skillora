@@ -125,7 +125,7 @@ export default function ProjectDetail() {
           <div style={{ padding: '12px 16px', background: 'var(--sk-surface-2)', borderRadius: 10, border: '1px solid var(--sk-border)', display: 'flex', alignItems: 'center', gap: 12 }}>
             <ShieldCheck size={22} color="var(--sk-success)" style={{ flexShrink: 0 }} />
             <span style={{ fontSize: 13, color: 'var(--sk-muted)' }}>
-              <strong>Protected by Skillrora Escrow:</strong> Client deposits <strong>{curr}</strong> upon hire. Funds remain locked on the <strong>{net}</strong> network until deliverables are verified.
+              <strong>Protected by LynxWorker Escrow:</strong> Client deposits <strong>{curr}</strong> upon hire. Funds remain locked on the <strong>{net}</strong> network until deliverables are verified.
             </span>
           </div>
 

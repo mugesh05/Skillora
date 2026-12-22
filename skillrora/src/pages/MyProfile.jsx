@@ -158,7 +158,7 @@ export default function MyProfile() {
                 </h2>
                 <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--sk-muted)', lineHeight: 1.5 }}>
                   {user.role === 'client'
-                    ? 'Switch to Seller Mode anytime to offer services, create gigs, and earn on Skillrora using this same account.'
+                    ? 'Switch to Seller Mode anytime to offer services, create gigs, and earn on LynxWorker using this same account.'
                     : 'Switch to Buyer Mode anytime to post projects and hire freelancers using this same account.'}
                 </p>
                 <button

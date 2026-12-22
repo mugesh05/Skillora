@@ -13,7 +13,7 @@ const sections = [
   {
     title: 'Orders and delivery',
     questions: [
-      ['How do orders work?', 'Review the service, scope, price, and delivery timeline before placing an order. Keep project discussions and delivery records in your Skillrora account.'],
+      ['How do orders work?', 'Review the service, scope, price, and delivery timeline before placing an order. Keep project discussions and delivery records in your LynxWorker account.'],
       ['How do I review delivered work?', 'Open Orders to review a delivery, request a revision, or accept it. Contact support before taking action if an order is disputed.'],
       ['Can I share private files?', 'Only share files necessary for the order. Treat delivery links as sensitive and do not post passwords or private credentials in chat.'],
     ],
@@ -22,7 +22,7 @@ const sections = [
     title: 'Payments, escrow, and refunds',
     questions: [
       ['Are payments live on mainnet?', 'No. Payments and escrow are unavailable in this release. Do not send funds based on an app screen or transaction reference.'],
-      ['What is escrow?', 'Escrow is intended to hold payment until agreed work is reviewed. Skillrora does not provide an escrow service in this release.'],
+      ['What is escrow?', 'Escrow is intended to hold payment until agreed work is reviewed. LynxWorker does not provide an escrow service in this release.'],
       ['How do refunds and disputes work?', 'Open a support ticket and include the order number and relevant details. This release cannot settle or refund funds; a dispute status is not proof of a transfer.'],
     ],
   },
@@ -30,7 +30,7 @@ const sections = [
     title: 'Messages and support',
     questions: [
       ['How do I contact the other party?', 'Use Messages on your order to keep communication associated with your account.'],
-      ['How do I contact Skillrora?', 'Sign in and create a support ticket for account-specific help. WhatsApp is available only when Skillrora has configured an official support number.'],
+      ['How do I contact LynxWorker?', 'Sign in and create a support ticket for account-specific help. WhatsApp is available only when LynxWorker has configured an official support number.'],
     ],
   },
 ]
@@ -40,15 +40,15 @@ const supportNumber = /^\d{8,15}$/.test(configuredNumber) ? configuredNumber : '
 
 export default function HelpCenter() {
   const whatsappUrl = supportNumber
-    ? `https://wa.me/${supportNumber}?text=${encodeURIComponent('Hello Skillrora Support, I need help with: ')}`
+    ? `https://wa.me/${supportNumber}?text=${encodeURIComponent('Hello LynxWorker Support, I need help with: ')}`
     : null
 
   return (
     <div className="page">
       <Header />
       <main className="sk-container" style={{ maxWidth: 900, paddingTop: 32, paddingBottom: 48 }}>
-        <h1>Skillrora Help Center</h1>
-        <p style={{ color: 'var(--sk-muted)' }}>Guidance for using Skillrora safely. For account-specific help, create a private support ticket.</p>
+        <h1>LynxWorker Help Center</h1>
+        <p style={{ color: 'var(--sk-muted)' }}>Guidance for using LynxWorker safely. For account-specific help, create a private support ticket.</p>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '20px 0 28px' }}>
           <Link className="sk-btn sk-btn-primary" to="/support">Contact support</Link>
           {whatsappUrl
@@ -66,7 +66,7 @@ export default function HelpCenter() {
             ))}
           </section>
         ))}
-        <p style={{ fontSize: 13, color: 'var(--sk-muted)' }}>Skillrora V1.0 release candidate · Payment and escrow are unavailable in this release.</p>
+        <p style={{ fontSize: 13, color: 'var(--sk-muted)' }}>LynxWorker V1.0 release candidate · Payment and escrow are unavailable in this release.</p>
       </main>
       <Footer />
     </div>

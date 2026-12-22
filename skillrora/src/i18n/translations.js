@@ -64,7 +64,7 @@ export const translations = {
     due: 'Due',
 
     // How it works
-    howItWorksTitle: 'How Crypto Escrow Works on Skillrora',
+    howItWorksTitle: 'How Crypto Escrow Works on LynxWorker',
     howItWorksSubtitle: 'Explore how clients and freelancers create, deliver, and review work.',
     step1Title: 'Select Service or Post Job',
     step1Desc: 'Define project scope, deliverables, and budget in USDT, USDC, ETH, or BTC.',
@@ -184,7 +184,7 @@ export const translations = {
     proposals: 'முன்மொழிவுகள்',
     due: 'கெடு',
 
-    howItWorksTitle: 'Skillrora-வில் கிரிப்டோ எஸ்க்ரோ எவ்வாறு செயல்படுகிறது?',
+    howItWorksTitle: 'LynxWorker-வில் கிரிப்டோ எஸ்க்ரோ எவ்வாறு செயல்படுகிறது?',
     howItWorksSubtitle: 'முன்மொழிவு முதல் பிளாக்செயின் வெளியீடு வரை 4 வெளிப்படையான படிகள்.',
     step1Title: 'சேவையைத் தேர்ந்தெடுக்கவும் அல்லது வேலையைப் பதிவிடவும்',
     step1Desc: 'USDT, USDC, ETH அல்லது BTC-ல் பட்ஜெட் மற்றும் காலக்கெடுவை நிர்ணயிக்கவும்.',
@@ -300,7 +300,7 @@ export const translations = {
     proposals: 'प्रस्ताव',
     due: 'अंतिम तिथि',
 
-    howItWorksTitle: 'Skillrora पर क्रिप्टो एस्क्रो कैसे काम करता है?',
+    howItWorksTitle: 'LynxWorker पर क्रिप्टो एस्क्रो कैसे काम करता है?',
     howItWorksSubtitle: 'प्रस्ताव से लेकर ब्लॉकचेन भुगतान तक 4 सरल चरण।',
     step1Title: 'सेवा चुनें या प्रोजेक्ट पोस्ट करें',
     step1Desc: 'USDT, USDC, ETH या BTC में बजट और समय सीमा निर्धारित करें।',
@@ -764,7 +764,7 @@ export const translations = {
     proposals: 'عروض',
     due: 'الموعد النهائي',
 
-    howItWorksTitle: 'كيف يعمل الضمان المشفر في Skillrora؟',
+    howItWorksTitle: 'كيف يعمل الضمان المشفر في LynxWorker؟',
     howItWorksSubtitle: 'أربع خطوات واضحة وموثوقة من تقديم العرض حتى استلام الدفع.',
     step1Title: 'اختر خدمة أو انشر مشروعاً',
     step1Desc: 'حدد المتطلبات والميزانية بعملات USDT أو USDC أو ETH أو BTC.',
@@ -880,7 +880,7 @@ export const translations = {
     proposals: '份提案',
     due: '截止日期',
 
-    howItWorksTitle: 'Skillrora加密托管如何运作？',
+    howItWorksTitle: 'LynxWorker加密托管如何运作？',
     howItWorksSubtitle: '从提案提交到链上结算的4个透明步骤。',
     step1Title: '选择服务或发布需求',
     step1Desc: '以USDT、USDC、ETH或BTC设定预算及工期。',
@@ -996,7 +996,7 @@ export const translations = {
     proposals: '件の提案',
     due: '期限',
 
-    howItWorksTitle: 'Skillroraの暗号資産エスクローの仕組み',
+    howItWorksTitle: 'LynxWorkerの暗号資産エスクローの仕組み',
     howItWorksSubtitle: '提案からブロックチェーン決済までの4つの透明なステップ。',
     step1Title: 'サービス選択または案件投稿',
     step1Desc: 'USDT、USDC、ETH、BTCで予算と納期を決定。',

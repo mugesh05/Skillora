@@ -41,7 +41,7 @@ export default function SelectRole() {
             <ShieldCheck size={14} /> ONE ACCOUNT · BOTH MODES
           </span>
           <h1 style={{ fontSize: 32, lineHeight: 1.2, margin: '0 0 12px' }}>
-            Welcome to Skillrora! What would you like to do?
+            Welcome to LynxWorker! What would you like to do?
           </h1>
           <p style={{ color: 'var(--sk-muted)', fontSize: 16, lineHeight: 1.6, margin: 0 }}>
             Choose how you want to start. You can switch between Buyer and Seller modes anytime using the same account.
@@ -130,7 +130,7 @@ export default function SelectRole() {
                   'Offer your skills and services.',
                   'Create gigs and receive orders.',
                   'Submit completed work.',
-                  'Earn money through Skillrora.',
+                  'Earn money through LynxWorker.',
                 ].map((item) => (
                   <li key={item} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
                     <CheckCircle2 size={17} color="var(--sk-success)" style={{ flexShrink: 0 }} />

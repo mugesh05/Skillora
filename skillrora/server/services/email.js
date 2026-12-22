@@ -7,7 +7,13 @@ const pass = process.env.SMTP_PASS
 const from = process.env.EMAIL_FROM?.trim()
 const configured = Boolean(host && Number.isInteger(port) && port > 0 && from && user && pass)
 const transporter = configured
-  ? nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } })
+  ? nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      requireTLS: port === 587,
+      auth: { user, pass },
+    })
   : null
 
 if (!configured) {

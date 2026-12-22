@@ -96,7 +96,7 @@ export default function ServiceDetail() {
   return (
     <div className="page">
       <SEO
-        title={`${gig.title} | Skillrora`}
+        title={`${gig.title} | LynxWorker`}
         description={gig.description?.slice(0, 155)}
         ogImage={gig.cover_image}
       />
@@ -154,7 +154,7 @@ export default function ServiceDetail() {
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                 <ShieldCheck size={26} color="var(--sk-success)" style={{ flexShrink: 0, marginTop: 2 }} />
                 <div>
-                  <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>Skillrora Smart Escrow Guarantee</h3>
+                  <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>LynxWorker Smart Escrow Guarantee</h3>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--sk-muted)', lineHeight: 1.6 }}>
                     Your deposit in <strong>{currency}</strong> is held safely in decentralized smart contract escrow on <strong>{network}</strong>. 
                     The freelancer is only paid once you inspect and approve the completed deliverables. You can request revisions or open arbitration anytime.

@@ -30,15 +30,31 @@ services:
         value: /var/data/uploads
       - key: ADMIN_PASSWORD
         sync: false
-      - key: VITE_SUPPORT_WHATSAPP_NUMBER
+      - key: ADMIN_BOOTSTRAP_TOKEN
         sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
-        sync: false
+        value: 587
       - key: SMTP_USER
         sync: false
       - key: SMTP_PASS
         sync: false
       - key: EMAIL_FROM
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_PUBLIC_BASE_URL
+        sync: false
+      - key: R2_BACKUP_BUCKET_NAME
+        sync: false
+      - key: VITE_SUPPORT_WHATSAPP_NUMBER
         sync: false

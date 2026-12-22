@@ -1,8 +1,8 @@
 // server/socketHandler.js
 import { Server as SocketIOServer } from 'socket.io';
 import http from 'node:http';
-import jwt from 'jsonwebtoken';
 import { db } from './db.js';
+import { verifyToken } from './middleware/auth.js';
 
 export function attachSocketIO(app) {
   const server = http.createServer(app);
@@ -23,10 +23,9 @@ export function attachSocketIO(app) {
       return next(new Error('Authentication required'));
     }
     try {
-      const payload = jwt.verify(token, process.env.JWT_SECRET);
-      const user = db.prepare('SELECT id, role, name FROM users WHERE id = ?').get(payload.id);
-      if (!user) return next(new Error('User not found'));
-      socket.user = user;
+      const user = verifyToken(token);
+      if (!user) return next(new Error('Invalid, revoked, or expired token'));
+      socket.user = { id: user.id, role: user.role, name: user.name };
       next();
     } catch {
       next(new Error('Invalid or expired token'));

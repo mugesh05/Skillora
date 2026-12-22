@@ -37,7 +37,7 @@ export default function Talent() {
   return (
     <div className="page">
       <SEO
-        title="Find Vetted Crypto & Web3 Freelancers | Skillrora"
+        title="Find Vetted Crypto & Web3 Freelancers | LynxWorker"
         description="Connect with top-rated developers, designers, and AI specialists ready for crypto escrow contracts."
       />
       <Header active="talent" />

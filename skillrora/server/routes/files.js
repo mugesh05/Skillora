@@ -243,7 +243,11 @@ router.post('/:id/complete', requireAuth, uploadLimiter, async (req, res) => {
       ...(updated.visibility === 'public' ? { publicUrl: `/api/files/public/${updated.id}` } : {}),
     });
   } catch (err) {
-    return res.status(400).json({ error: err.message || 'Unable to verify uploaded object in R2.' });
+    console.error('[files] R2 upload verification failed:', err?.name || 'Error');
+    const message = process.env.NODE_ENV === 'production'
+      ? 'Unable to verify uploaded object in storage.'
+      : (err.message || 'Unable to verify uploaded object in R2.');
+    return res.status(400).json({ error: message });
   }
 });
 
@@ -252,12 +256,20 @@ router.get('/public/:id', async (req, res) => {
   if (!file || file.upload_status !== 'verified' || file.visibility !== 'public') {
     return res.status(404).json({ error: 'Public file not found.' });
   }
-  const downloadUrl = await createPresignedDownloadUrl({
-    objectKey: file.object_key,
-    filename: file.original_filename,
-    expiresIn: 120,
-  });
-  return res.redirect(302, downloadUrl);
+  if (!isR2Configured()) {
+    return res.status(503).json({ error: 'Storage service is not configured.' });
+  }
+  try {
+    const downloadUrl = await createPresignedDownloadUrl({
+      objectKey: file.object_key,
+      filename: file.original_filename,
+      expiresIn: 120,
+    });
+    return res.redirect(302, downloadUrl);
+  } catch (err) {
+    console.error('[files] Failed to generate public download URL:', err?.name || 'Error');
+    return res.status(502).json({ error: 'Unable to retrieve file from storage.' });
+  }
 });
 
 router.get('/:id/download-url', requireAuth, async (req, res) => {
@@ -290,13 +302,21 @@ router.get('/:id/download-url', requireAuth, async (req, res) => {
     return res.status(403).json({ error: 'You are not authorized to access this file.' });
   }
 
-  const downloadUrl = await createPresignedDownloadUrl({
-    objectKey: file.object_key,
-    filename: file.original_filename,
-    expiresIn: 120,
-  });
-  logFileAudit(file.id, req.user.id, 'download_url_issued', 'TTL=120s');
-  res.json({ downloadUrl, expiresIn: 120, filename: file.original_filename });
+  if (!isR2Configured()) {
+    return res.status(503).json({ error: 'Storage service is not configured.' });
+  }
+  try {
+    const downloadUrl = await createPresignedDownloadUrl({
+      objectKey: file.object_key,
+      filename: file.original_filename,
+      expiresIn: 120,
+    });
+    logFileAudit(file.id, req.user.id, 'download_url_issued', 'TTL=120s');
+    res.json({ downloadUrl, expiresIn: 120, filename: file.original_filename });
+  } catch (err) {
+    console.error('[files] Failed to generate signed download URL:', err?.name || 'Error');
+    return res.status(502).json({ error: 'Unable to generate download link from storage.' });
+  }
 });
 
 router.delete('/:id', requireAuth, async (req, res) => {

@@ -183,7 +183,7 @@ export default function Orders() {
         method: 'POST',
         body: { reason: disputeReason, description: disputeDetails },
       })
-      setMsg({ type: 'warning', text: 'Dispute submitted. Skillrora admin arbitration has been notified.' })
+      setMsg({ type: 'warning', text: 'Dispute submitted. LynxWorker admin arbitration has been notified.' })
       setDisputeModalOrder(null)
       setDisputeDetails('')
       load()
@@ -594,7 +594,7 @@ export default function Orders() {
                 <h2 style={{ margin: 0, fontSize: 20 }}>Raise Escrow Dispute</h2>
               </div>
               <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--sk-muted)' }}>
-                Order #{disputeModalOrder.order_code}. Escrow funds will be frozen while Skillrora arbitration reviews deliverables.
+                Order #{disputeModalOrder.order_code}. Escrow funds will be frozen while LynxWorker arbitration reviews deliverables.
               </p>
               <form onSubmit={handleFileDispute}>
                 <div className="sk-field">

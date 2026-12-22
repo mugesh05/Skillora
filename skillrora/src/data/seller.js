@@ -46,7 +46,7 @@ export const conversations = [
     ],
   },
   {
-    id: 'team', name: 'Skillrora team', ini: 'S', tint: '#3b6cf0', time: 'Nov 24', unread: 0, team: true,
+    id: 'team', name: 'LynxWorker team', ini: 'L', tint: '#3b6cf0', time: 'Nov 24', unread: 0, team: true,
     preview: 'Welcome to your next chapter!', sub: 'Tips, updates & a little inspiration', status: 'Official account',
     thread: [{ from: 'them', text: 'Welcome to your next chapter! We\u2019ll share tips, updates and a little inspiration here.', time: 'Nov 24' }],
   },

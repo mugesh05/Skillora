@@ -2,8 +2,7 @@ import 'dotenv/config';
 // Existing imports
 import express from 'express';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
-import { authLimiter } from './middleware/rateLimiter.js';
+import { apiLimiter, authLimiter } from './middleware/rateLimiter.js';
 import cors from 'cors';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -48,7 +47,19 @@ app.set('trust proxy', 1);
 
 app.use(
   helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+        connectSrc: ["'self'", 'https:', 'ws:', 'wss:'],
+        frameAncestors: ["'self'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+    },
     crossOriginEmbedderPolicy: false,
   })
 );
@@ -63,6 +74,17 @@ app.use(
     credentials: true,
   })
 );
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'skillrora-api',
+    escrowMode: escrowMode(),
+    persistentStorageConfigured: Boolean(process.env.SQLITE_PATH && process.env.UPLOADS_PATH),
+  });
+});
+
+app.use('/api', apiLimiter);
 
 // Rate limiting for authentication routes
 app.use('/api/auth', authLimiter, authRoutes);
@@ -80,15 +102,6 @@ app.use('/api/milestones', milestonesRoutes);
 app.use('/api/favorites', favoritesRoutes);
 app.use('/api/admin', adminRoutes);
 
-app.get('/api/health', (_req, res) => {
-  res.json({
-    status: 'ok',
-    service: 'skillrora-api',
-    escrowMode: escrowMode(),
-    persistentStorageConfigured: Boolean(process.env.SQLITE_PATH && process.env.UPLOADS_PATH),
-  });
-});
-
 // Catch‑all for undefined API routes
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API endpoint not found.' });
@@ -103,8 +116,15 @@ if (fs.existsSync(distDir)) {
 
 // Global error handler
 app.use((err, _req, res, _next) => {
-  console.error(err);
-  res.status(err.status || 500).json({ error: err.message || 'Internal server error.' });
+  const status = Number(err?.status) || 500;
+  if (status >= 500) {
+    console.error('[server] Unhandled error:', err?.name || 'Error');
+    const message = process.env.NODE_ENV === 'production'
+      ? 'Internal server error.'
+      : (err?.message || 'Internal server error.');
+    return res.status(status).json({ error: message });
+  }
+  return res.status(status).json({ error: err?.message || 'Request failed.' });
 });
 
 const PORT = Number(process.env.PORT) || 5000;

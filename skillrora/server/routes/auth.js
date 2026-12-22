@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import crypto, { createHash } from 'node:crypto'
 import { db } from '../db.js'
 import { requireAuth, revokeToken, sanitizeUser, signToken } from '../middleware/auth.js'
+import { passwordResetLimiter } from '../middleware/rateLimiter.js'
 import { isEmailConfigured, sendEmail } from '../services/email.js'
 
 const router = Router()
@@ -10,10 +11,18 @@ const router = Router()
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const TINTS = ['#e6d5c8', '#d9e2ee', '#d7ece2', '#f4d9e1', '#dce4f5']
 
+function tokensMatch(expected, supplied) {
+  if (typeof expected !== 'string' || typeof supplied !== 'string' || !expected || !supplied) return false
+  const a = Buffer.from(expected, 'utf8')
+  const b = Buffer.from(supplied, 'utf8')
+  if (a.length !== b.length) return false
+  return crypto.timingSafeEqual(a, b)
+}
+
 router.post('/bootstrap-admin', (req, res) => {
   const configuredToken = process.env.ADMIN_BOOTSTRAP_TOKEN
   const suppliedToken = req.body?.bootstrapToken
-  if (!configuredToken || !suppliedToken || suppliedToken !== configuredToken) {
+  if (!tokensMatch(configuredToken, suppliedToken)) {
     return res.status(403).json({ error: 'Invalid admin bootstrap token.' })
   }
   const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin'").get()
@@ -193,7 +202,7 @@ router.post('/switch-mode', requireAuth, (req, res) => {
   res.json({ token, user: sanitizeUser(updated) })
 })
 
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
   const { email } = req.body || {}
   if (!email || !EMAIL_RE.test(String(email).trim())) {
     return res.status(400).json({ error: 'Please enter a valid email address.' })
@@ -226,7 +235,7 @@ router.post('/forgot-password', async (req, res) => {
   })
 })
 
-router.post('/reset-password', (req, res) => {
+router.post('/reset-password', passwordResetLimiter, (req, res) => {
   const { token, password } = req.body || {}
   if (!token || !password || String(password).length < 8) {
     return res.status(400).json({ error: 'Valid reset token and password (min 8 chars) are required.' })

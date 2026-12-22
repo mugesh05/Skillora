@@ -8,7 +8,7 @@ import { useLanguage } from '../context/LanguageContext.jsx'
 import { CATEGORIES } from '../data/categories.js'
 
 const FAQS = [
-  ['How does cryptocurrency escrow work on Skillrora?', 'Escrow is unavailable in this release. Do not send funds based on app screens or transaction references. A reviewed and independently audited payment flow is required before launch.'],
+  ['How does cryptocurrency escrow work on LynxWorker?', 'Escrow is unavailable in this release. Do not send funds based on app screens or transaction references. A reviewed and independently audited payment flow is required before launch.'],
   ['Which cryptocurrencies and networks are supported?', 'The application lists USDT, USDC, ETH, and BTC with test-network labels. This release does not provide production-ready on-chain escrow or support Bitcoin transaction verification.'],
   ['Are payments available?', 'No. Payment and escrow are unavailable in this release. Do not send funds or rely on payment records shown in the app.'],
   ['What happens if there is a disagreement on delivered work?', 'Either party can open a dispute from Orders, but this release cannot settle or refund funds. Contact support and do not treat an app status as payment evidence.'],
